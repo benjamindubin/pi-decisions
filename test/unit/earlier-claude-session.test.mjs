@@ -136,3 +136,16 @@ test("both hook commands version 1.0.0's setup registered go on working", async 
   assert.match((await run(t, onStop, STOP, h.env)).systemMessage, /it was not filed after retrying/);
   assert.equal(await run(t, onStop, STOP, h.env), null, "shown once");
 });
+
+test("a notice version 1.0.0 left waiting is shown as an earlier one, without the actions that are gone", async (t) => {
+  const h = home(t);
+  earlierClaudeState(h.dir);
+  const filed = "the decision model filed your message as a decision (0.91): x.md.";
+  writeFileSync(
+    join(h.state, "notices", "001798657349999-1-abcdef.txt"),
+    `pi-decisions: ${filed} /decisions remove N moves it aside.`,
+  );
+  const shown = (await submit(t, h, "carry on")).systemMessage;
+  assert.ok(shown.includes(`Earlier notice from pi-decisions 1.0.0: ${filed} Check /decisions`), shown);
+  assert.doesNotMatch(shown, /remove N|Run \/decisions retry to file again/);
+});

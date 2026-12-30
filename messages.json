@@ -129,6 +129,7 @@
   "claude": {
     "commandDescription": "{summary} (pi-decisions)",
     "textHint": "TEXT",
+    "earlierNotice": "Earlier notice from pi-decisions 1.0.0: {text} Check /decisions for what is saved now.",
     "decisionsHint": "[retry]",
     "keptFileWrong": "the kept file does not hold {id}",
     "notKeptEither": "It could not be kept for /decisions retry either ({error}).",

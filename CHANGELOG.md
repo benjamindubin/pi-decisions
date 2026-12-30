@@ -2,6 +2,8 @@
 
 ## [2.0.0] - 2026-12-30
 
+**After this update, quit Pi and start it again.** `/reload` is not enough: the question panel is missing until you restart. Open questions and answers stay in the session.
+
 ### Removed
 
 - The optional decision model is gone from Pi and Claude Code. The messages you type are no longer judged, so a decision is saved only when you answer a question, use `/answer` or `/decide`, or run `pi-decisions file-transcript`.

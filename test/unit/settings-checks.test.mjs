@@ -37,6 +37,9 @@ test("a quitWaitMs that is no number of milliseconds is reported, and the defaul
     assert.equal(config.quitWaitMs, 3000);
     assert.equal(config.problem, undefined);
   }
+  const both = read(t, { backend: { kind: "nowhere" }, quitWaitMs: -1 });
+  assert.equal(both.config.quitProblem, `${both.path}: quitWaitMs must be a number of milliseconds, 0 or more`);
+  assert.ok(both.config.problem, "the backend is reported too");
   for (const quitWaitMs of [0, 200, 1.5]) {
     const { config } = read(t, { backend: { kind: "cwd" }, quitWaitMs });
     assert.equal(config.quitProblem, undefined);

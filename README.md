@@ -27,6 +27,8 @@ pi install npm:pi-decisions
 
 Then start Pi, or `/reload` a running one. The question panel and the commands in Pi work now. Each decision is saved in a `decisions` folder inside the folder you work in.
 
+After an update, quit Pi, start it again and resume your session. `/reload` keeps parts of the old version in memory, and the question panel can then be missing until you restart.
+
 Run setup as well to save decisions somewhere else, to use them in Claude Code, or to have the `pi-decisions` command:
 
 ```sh
