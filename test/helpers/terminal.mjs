@@ -74,14 +74,11 @@ before(async () => {
 after(async () => {
   await fake?.close();
 });
-/** The fake model of the test file that imports this helper, once its first test has started. */
-export const fakeModel = () => fake;
 
 /**
  * Runs Pi through the steps and returns the screens, the requests the model got, and the working folder.
- * @param {{ withInstalled: boolean, steps?: any[], script?: any[], extra?: string[], settings?: any,
+ * @param {{ withInstalled: boolean, steps?: any[], script?: any[], extra?: string[],
  *   columns?: number, rows?: number, theme?: string, captureName: string, regular?: boolean, resumeRoot?: string }} options
- *   `settings`: pi-decisions settings to run with, instead of none
  *   `captureName`: the name the run's screens are kept under when PI_DECISIONS_CAPTURE_DIR is set. The test files run
  *   side by side, so each run names its own (test/unit/terminal-captures.test.mjs).
  */
@@ -90,7 +87,6 @@ export async function runPi({
   steps: plan = STEPS,
   script = [ASK, WAITING, "Noted, using Disk."],
   extra = /** @type {string[]} */ ([]),
-  settings: own = undefined,
   columns = 100,
   rows = 40,
   theme,
@@ -118,7 +114,6 @@ export async function runPi({
     }
   }
   if (theme) Object.assign(settings, { theme });
-  if (own) writeFileSync(join(home, "pi-decisions.json"), JSON.stringify(own));
   writeFileSync(join(agent, "models.json"), JSON.stringify(fakeModelsJson(fake.baseUrl)));
   writeFileSync(join(agent, "settings.json"), JSON.stringify(settings));
   fake.setScript(script);
@@ -160,7 +155,7 @@ export async function runPi({
         PI_DELEGATED_RUN: "1",
         HOME: home,
         XDG_CONFIG_HOME: join(home, ".config"),
-        PI_DECISIONS_CONFIG: join(home, own ? "pi-decisions.json" : "no-settings.json"),
+        PI_DECISIONS_CONFIG: join(home, "no-settings.json"),
         PI_CODING_AGENT_DIR: agent,
         TMPDIR: tmp,
         PI_OFFLINE: "1",

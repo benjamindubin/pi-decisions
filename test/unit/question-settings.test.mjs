@@ -48,26 +48,30 @@ test("missing settings use the default, valid settings are loaded, and invalid v
     assert.match(config.panelProblem ?? "", /maxQuestionLength.*whole number/);
     assert.deepEqual(config.backend, { kind: "cwd" });
   }
-  writeFileSync(path, JSON.stringify({ backend: { kind: "cwd" }, classifierTimeoutMs: -1, maxQuestionLength: 800 }));
-  assert.equal(loadConfig(env).maxQuestionLength, 800, "bad judge settings do not reset an independent panel setting");
-  assert.ok(loadConfig(env).judgeProblem);
+  writeFileSync(path, JSON.stringify({ backend: { kind: "cwd" }, quitWaitMs: -1, maxQuestionLength: 800 }));
+  assert.equal(
+    loadConfig(env).maxQuestionLength,
+    800,
+    "a bad quit setting does not reset an independent panel setting",
+  );
+  assert.ok(loadConfig(env).quitProblem);
 });
 
 for (const both of [false, true]) {
-  test(`session startup warns about invalid panel settings${both ? " and judge settings independently" : " once"}`, async () => {
+  test(`session startup warns about invalid panel settings${both ? " and quit settings independently" : " once"}`, async () => {
     const s = session();
     const path = process.env.PI_DECISIONS_CONFIG;
     assert.ok(path);
     writeFileSync(
       path,
-      JSON.stringify({ backend: { kind: "cwd" }, maxQuestionLength: 0, ...(both ? { classifierTimeoutMs: -1 } : {}) }),
+      JSON.stringify({ backend: { kind: "cwd" }, maxQuestionLength: 0, ...(both ? { quitWaitMs: -1 } : {}) }),
     );
     const f = instance(s);
     try {
       const warnings = [
         ...(both
           ? [
-              `pi-decisions: ${path}: classifierTimeoutMs must be a number of milliseconds, 0 or more. Fix the settings file and run /reload.`,
+              `pi-decisions: ${path}: quitWaitMs must be a number of milliseconds, 0 or more. Fix the settings file and run /reload.`,
             ]
           : []),
         `pi-decisions: ${path}: maxQuestionLength must be a whole number of characters, 1 or more. The default limit is 500. Fix the settings file. The corrected limit applies to the next question.`,

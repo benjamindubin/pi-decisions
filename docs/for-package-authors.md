@@ -2,6 +2,8 @@
 
 A Pi package can ask the person a question in the pi-decisions panel without importing it. Everything goes over Pi's event bus, `pi.events`. Pi runs event handlers synchronously, so the first reply arrives before `emit` returns. When nothing replies, pi-decisions is not installed, and the package keeps its own behavior.
 
+For the script backend's JSON request, receipt, and `PI_SESSION_ID` environment variable, see [Saving records with a script](backend.md).
+
 ## Presence
 
 Emit `decision-capabilities-request` with `{ "schema": "decision-capabilities-request.v1" }`. pi-decisions replies on `decision-capabilities`:

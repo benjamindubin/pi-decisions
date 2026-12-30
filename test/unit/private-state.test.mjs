@@ -1,6 +1,5 @@
 // What pi-decisions keeps of the person's words outside the records folder is private to the user, whatever the umask:
-// Claude Code's hook state (queued notices and agent notes, the judge's copy of each prompt, the session's list of
-// records, its markers) and setup's install record. Folders are 0700 and files 0600, and a folder or file left wider by
+// Claude Code's hook state (queued notices and agent notes, the session's list of records, its markers) and setup's install record. Folders are 0700 and files 0600, and a folder or file left wider by
 // an earlier version is tightened at the next write there. Pi keeps nothing of the kind outside its own session.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -20,11 +19,10 @@ import { syncBuiltinESMExports } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { judgeInBackground, keepForJudge, publish, stateFolder } from "../../lib/claude-hook.mjs";
+import { answerPrompt, publish, stateFolder } from "../../lib/claude-hook.mjs";
 import { appendPrivate, writePrivate } from "../../lib/private.mjs";
 import { tempDir, until, untilExit } from "../helpers/fixtures.mjs";
 import { instance, records, session } from "../helpers/pi-session.mjs";
-import { standIn } from "../helpers/stand-in.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const HOOK = join(repo, "lib", "claude-hook.mjs");
@@ -52,18 +50,16 @@ function assertPrivate(root) {
 }
 
 test("Claude Code's hook state is private under umask 022, and state left wider is tightened", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
   const dir = tempDir("pi-decisions-umask-", t);
   const config = join(dir, "config.json");
   writeFileSync(
     config,
     JSON.stringify({
       backend: { kind: "folder", path: join(dir, "records") },
-      classifier: { url: server.url, model: "m" },
+      // A setting nothing reads any more, which the person is told of once: a notice and its marker.
+      classifier: { model: "example/decider" },
     }),
   );
-  const transcript = join(dir, "session.jsonl");
   /** @type {Record<string, string | undefined>} */
   const env = { ...process.env, PI_DECISIONS_CONFIG: config, XDG_STATE_HOME: join(dir, "state") };
   const folder = stateFolder("s-1", env);
@@ -73,7 +69,7 @@ test("Claude Code's hook state is private under umask 022, and state left wider 
   writeFileSync(join(folder, "filed.jsonl"), "", { mode: 0o644 });
   const event = (/** @type {string} */ prompt, /** @type {string} */ id) => ({
     session_id: "s-1",
-    transcript_path: transcript,
+    transcript_path: join(dir, "session.jsonl"),
     cwd: dir,
     prompt_id: id,
     hook_event_name: "UserPromptSubmit",
@@ -83,13 +79,10 @@ test("Claude Code's hook state is private under umask 022, and state left wider 
   untilExit(t, child);
   child.stdin.end(JSON.stringify(event("/decide keep the cache", "p-1")));
   await new Promise((r) => child.on("close", r));
-  writeFileSync(
-    transcript,
-    `${JSON.stringify({ type: "user", uuid: "u-2", promptId: "p-2", sessionId: "s-1", origin: { kind: "human" }, message: { role: "user", content: "drop the logs" } })}\n`,
-  );
-  assert.equal(await judgeInBackground(event("drop the logs", "p-2"), { env }), "filed");
-  // The judge's copy of a prompt it may never file, written before the judge starts.
-  assert.ok(existsSync(keepForJudge(event("an ordinary prompt", "p-3"), env)));
+  // The next prompt's response, not yet written, holds the notice for the person and the note for the agent.
+  await answerPrompt(event("carry on", "p-2"), { env });
+  assert.deepEqual(readdirSync(folder).sort(), ["agent", "filed.jsonl", "notices", "told-not-judged"]);
+  for (const queue of ["agent", "notices"]) assert.equal(readdirSync(join(folder, queue)).length, 1, queue);
   assertPrivate(join(dir, "state", "pi-decisions"));
 });
 
@@ -107,9 +100,7 @@ test("setup's install record and its folder are private under umask 022", (t) =>
   assertPrivate(join(dir, ".local", "state", "pi-decisions"));
 });
 
-test("in Pi, judging and filing under umask 022 keep nothing of the person's words outside the records folder", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
+test("in Pi, filing under umask 022 keeps nothing of the person's words outside the records folder", async (t) => {
   const s = session();
   const state = join(s.cwd, "state");
   const saved = process.env.XDG_STATE_HOME;
@@ -119,12 +110,11 @@ test("in Pi, judging and filing under umask 022 keep nothing of the person's wor
     else process.env.XDG_STATE_HOME = saved;
   });
   const config = join(s.cwd, "config.json");
-  writeFileSync(config, JSON.stringify({ backend: { kind: "cwd" }, classifier: { url: server.url, model: "m" } }));
+  writeFileSync(config, JSON.stringify({ backend: { kind: "cwd" } }));
   process.env.PI_DECISIONS_CONFIG = config;
   const f = instance(s);
-  f.emit("input", { source: "interactive", text: "go with plan B" });
   await f.run("decide", "keep the cache");
-  await until(() => records(s).length === 2, "both records");
+  await until(() => records(s).length === 1, "the record");
   assert.deepEqual(
     readdirSync(s.cwd).sort(),
     ["config.json", "decisions"],

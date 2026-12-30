@@ -1,0 +1,483 @@
+[
+  {
+    "type": "message",
+    "id": "a1",
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Plan A or plan B?"
+        }
+      ]
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e1",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "f6bf4ced16a7a7ea",
+      "text": "approved",
+      "asked": "Plan A or plan B?",
+      "model": "example-decider at http://127.0.0.1:9/v1",
+      "state": "pending"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e2",
+    "customType": "pi-decisions-answer",
+    "data": {
+      "form": null,
+      "result": {
+        "kind": "submitted",
+        "answers": []
+      },
+      "typed": "approved",
+      "volunteered": false,
+      "judged": {
+        "model": "example-decider at http://127.0.0.1:9/v1",
+        "probability": 0.7
+      },
+      "only": null,
+      "answeredAt": "2026-12-30T19:02:28.469Z",
+      "decisions": [
+        {
+          "id": "dec-aaaaababcdef",
+          "questionId": null,
+          "index": null,
+          "record": {
+            "id": "dec-aaaaababcdef",
+            "fileName": "2026-12-30-approved-dec-aaaaababcdef.md",
+            "markdown": "---\nschema: \"pi-decisions.record.v1\"\ndecision_id: \"dec-aaaaababcdef\"\ndate: \"2026-12-30\"\nproject: null\nvault: null\nwork: null\nquestion_id: null\nquestion_revision: null\nform_id: null\nposition: null\nanswer_kind: \"typed\"\nanswered_at: \"2026-12-30T19:02:28.469Z\"\naffects: []\ncaptured_by: \"pi-decisions 1.0.0\"\nfiled_by: \"decision model\"\njudge_model: \"example-decider at http://127.0.0.1:9/v1\"\njudge_probability: 0.7\nsource_harness: \"pi\"\nsource_session: \"s-1\"\nsource_session_file: null\nsource_judge_id: \"f6bf4ced16a7a7ea\"\n---\n\n# approved\n\n## Question\n\nThe agent's message just before the owner's answer, verbatim:\n\n> Plan A or plan B?\n\nFiled by the decision model example-decider at http://127.0.0.1:9/v1, which judged this message a decision with probability 0.70. Nobody asked for it to be filed.\n\n## Owner's answer (verbatim, captured)\n\n> approved\n\nNote: none\n",
+            "front": {
+              "schema": "pi-decisions.record.v1",
+              "decision_id": "dec-aaaaababcdef",
+              "date": "2026-12-30",
+              "project": null,
+              "vault": null,
+              "work": null,
+              "question_id": null,
+              "question_revision": null,
+              "form_id": null,
+              "position": null,
+              "answer_kind": "typed",
+              "answered_at": "2026-12-30T19:02:28.469Z",
+              "affects": [],
+              "captured_by": "pi-decisions 1.0.0",
+              "filed_by": "decision model",
+              "judge_model": "example-decider at http://127.0.0.1:9/v1",
+              "judge_probability": 0.7,
+              "source_harness": "pi",
+              "source_session": "s-1",
+              "source_session_file": null,
+              "source_judge_id": "f6bf4ced16a7a7ea"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e3",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "f6bf4ced16a7a7ea",
+      "outcome": "file",
+      "probability": 0.7
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e4",
+    "customType": "pi-decisions-filed",
+    "data": {
+      "ok": true,
+      "schema": "pi-decisions.receipt.v1",
+      "id": "dec-aaaaababcdef",
+      "location": "@DECISIONS@/2026-12-30-approved-dec-aaaaababcdef.md",
+      "bytes": 855,
+      "sha256": "6046e39a162dc3cdfd5e18a525a95a9ac5e769a4ec095439f726847d3511dc40",
+      "backend": "cwd"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e5",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "6f1a467cd6c2ace3",
+      "text": "go with plan B",
+      "asked": "Plan A or plan B?",
+      "model": "example-decider at http://127.0.0.1:9/v1",
+      "state": "pending"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e6",
+    "customType": "pi-decisions-answer",
+    "data": {
+      "form": null,
+      "result": {
+        "kind": "submitted",
+        "answers": []
+      },
+      "typed": "go with plan B",
+      "volunteered": false,
+      "judged": {
+        "model": "example-decider at http://127.0.0.1:9/v1",
+        "probability": 0.81
+      },
+      "only": null,
+      "answeredAt": "2026-12-30T19:02:28.502Z",
+      "decisions": [
+        {
+          "id": "dec-aaaaafabcdef",
+          "questionId": null,
+          "index": null,
+          "record": {
+            "id": "dec-aaaaafabcdef",
+            "fileName": "2026-12-30-go-with-plan-b-dec-aaaaafabcdef.md",
+            "markdown": "---\nschema: \"pi-decisions.record.v1\"\ndecision_id: \"dec-aaaaafabcdef\"\ndate: \"2026-12-30\"\nproject: null\nvault: null\nwork: null\nquestion_id: null\nquestion_revision: null\nform_id: null\nposition: null\nanswer_kind: \"typed\"\nanswered_at: \"2026-12-30T19:02:28.502Z\"\naffects: []\ncaptured_by: \"pi-decisions 1.0.0\"\nfiled_by: \"decision model\"\njudge_model: \"example-decider at http://127.0.0.1:9/v1\"\njudge_probability: 0.81\nsource_harness: \"pi\"\nsource_session: \"s-1\"\nsource_session_file: null\nsource_judge_id: \"6f1a467cd6c2ace3\"\n---\n\n# go with plan B\n\n## Question\n\nThe agent's message just before the owner's answer, verbatim:\n\n> Plan A or plan B?\n\nFiled by the decision model example-decider at http://127.0.0.1:9/v1, which judged this message a decision with probability 0.81. Nobody asked for it to be filed.\n\n## Owner's answer (verbatim, captured)\n\n> go with plan B\n\nNote: none\n",
+            "front": {
+              "schema": "pi-decisions.record.v1",
+              "decision_id": "dec-aaaaafabcdef",
+              "date": "2026-12-30",
+              "project": null,
+              "vault": null,
+              "work": null,
+              "question_id": null,
+              "question_revision": null,
+              "form_id": null,
+              "position": null,
+              "answer_kind": "typed",
+              "answered_at": "2026-12-30T19:02:28.502Z",
+              "affects": [],
+              "captured_by": "pi-decisions 1.0.0",
+              "filed_by": "decision model",
+              "judge_model": "example-decider at http://127.0.0.1:9/v1",
+              "judge_probability": 0.81,
+              "source_harness": "pi",
+              "source_session": "s-1",
+              "source_session_file": null,
+              "source_judge_id": "6f1a467cd6c2ace3"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e7",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "6f1a467cd6c2ace3",
+      "outcome": "file",
+      "probability": 0.81
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e8",
+    "customType": "pi-decisions-filed",
+    "data": {
+      "ok": true,
+      "schema": "pi-decisions.receipt.v1",
+      "id": "dec-aaaaafabcdef",
+      "location": "@DECISIONS@/2026-12-30-go-with-plan-b-dec-aaaaafabcdef.md",
+      "bytes": 868,
+      "sha256": "72829464c690395e3b164779312d2a2f11859559344c5c05894fe6b87d29f0d4",
+      "backend": "cwd"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e9",
+    "customType": "pi-decisions-removed",
+    "data": {
+      "id": "dec-aaaaababcdef",
+      "location": "@DECISIONS@/removed/2026-12-30-approved-dec-aaaaababcdef.md"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e10",
+    "customType": "pi-decisions-info",
+    "data": {
+      "text": "Moved dec-aaaaababcdef to @DECISIONS@/removed/2026-12-30-approved-dec-aaaaababcdef.md. It is no longer listed."
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e11",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "19d33c1e22e1666a",
+      "text": "is it built?",
+      "asked": "Plan A or plan B?",
+      "model": "example-decider at http://127.0.0.1:9/v1",
+      "state": "pending"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e12",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "19d33c1e22e1666a",
+      "outcome": "skip",
+      "probability": 0.2
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e13",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "efe5c4b8ba7c2eb1",
+      "text": "ship it",
+      "asked": "Plan A or plan B?",
+      "model": "example-decider at http://127.0.0.1:9/v1",
+      "state": "pending"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e14",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "efe5c4b8ba7c2eb1",
+      "outcome": "unreachable",
+      "error": "the decision model returned HTTP 500"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e15",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "told": "unreachable"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e16",
+    "customType": "pi-decisions-answer",
+    "data": {
+      "form": null,
+      "result": {
+        "kind": "submitted",
+        "answers": []
+      },
+      "typed": "keep the cache",
+      "volunteered": true,
+      "judged": null,
+      "only": null,
+      "answeredAt": "2026-12-30T19:02:28.631Z",
+      "decisions": [
+        {
+          "id": "dec-aaaaaeabcdef",
+          "questionId": null,
+          "index": null,
+          "record": {
+            "id": "dec-aaaaaeabcdef",
+            "fileName": "2026-12-30-keep-the-cache-dec-aaaaaeabcdef.md",
+            "markdown": "---\nschema: \"pi-decisions.record.v1\"\ndecision_id: \"dec-aaaaaeabcdef\"\ndate: \"2026-12-30\"\nproject: null\nvault: null\nwork: null\nquestion_id: null\nquestion_revision: null\nform_id: null\nposition: null\nanswer_kind: \"volunteered\"\nanswered_at: \"2026-12-30T19:02:28.631Z\"\naffects: []\ncaptured_by: \"pi-decisions 1.0.0\"\nsource_harness: \"pi\"\nsource_session: \"s-1\"\nsource_session_file: null\nsource_command: \"/decide\"\n---\n\n# keep the cache\n\n## Question\n\nNo question was asked. The owner typed this decision.\n\n## Owner's answer (verbatim, captured)\n\n> keep the cache\n\nNote: none\n",
+            "front": {
+              "schema": "pi-decisions.record.v1",
+              "decision_id": "dec-aaaaaeabcdef",
+              "date": "2026-12-30",
+              "project": null,
+              "vault": null,
+              "work": null,
+              "question_id": null,
+              "question_revision": null,
+              "form_id": null,
+              "position": null,
+              "answer_kind": "volunteered",
+              "answered_at": "2026-12-30T19:02:28.631Z",
+              "affects": [],
+              "captured_by": "pi-decisions 1.0.0",
+              "source_harness": "pi",
+              "source_session": "s-1",
+              "source_session_file": null,
+              "source_command": "/decide"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e17",
+    "customType": "pi-decisions-outbox",
+    "data": {
+      "id": "msg-030d452d78f4",
+      "customType": "pi-decisions-decide",
+      "content": "The person filed a decision with /decide, in their words: \"keep the cache\"\nBeing filed as dec-aaaaaeabcdef. You do not need to file it.",
+      "details": {
+        "decisionIds": [
+          "dec-aaaaaeabcdef"
+        ],
+        "deliveryId": "msg-030d452d78f4"
+      },
+      "afterStop": "pi-decisions: your decision is in the conversation. The agent was stopped, so it reads it on its next turn."
+    }
+  },
+  {
+    "type": "custom_message",
+    "id": "m18",
+    "customType": "pi-decisions-decide",
+    "content": "The person filed a decision with /decide, in their words: \"keep the cache\"\nBeing filed as dec-aaaaaeabcdef. You do not need to file it.",
+    "display": false,
+    "details": {
+      "decisionIds": [
+        "dec-aaaaaeabcdef"
+      ],
+      "deliveryId": "msg-030d452d78f4"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e19",
+    "customType": "pi-decisions-filed",
+    "data": {
+      "ok": true,
+      "schema": "pi-decisions.receipt.v1",
+      "id": "dec-aaaaaeabcdef",
+      "location": "@DECISIONS@/2026-12-30-keep-the-cache-dec-aaaaaeabcdef.md",
+      "bytes": 564,
+      "sha256": "c9bb98d4bb3b53ee694b833236bf3ddcaa8609551755614a310a90ecbeeccb4b",
+      "backend": "cwd"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e20",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "5787cbdf74b51537",
+      "text": "drop the cache",
+      "asked": "Plan A or plan B?",
+      "model": "example-decider at http://127.0.0.1:9/v1",
+      "state": "pending"
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e21",
+    "customType": "pi-decisions-answer",
+    "data": {
+      "form": null,
+      "result": {
+        "kind": "submitted",
+        "answers": []
+      },
+      "typed": "drop the cache",
+      "volunteered": false,
+      "judged": {
+        "model": "example-decider at http://127.0.0.1:9/v1",
+        "probability": 0.9
+      },
+      "only": null,
+      "answeredAt": "2026-12-30T19:02:28.713Z",
+      "decisions": [
+        {
+          "id": "dec-aaaaadabcdef",
+          "questionId": null,
+          "index": null,
+          "record": {
+            "id": "dec-aaaaadabcdef",
+            "fileName": "2026-12-30-drop-the-cache-dec-aaaaadabcdef.md",
+            "markdown": "---\nschema: \"pi-decisions.record.v1\"\ndecision_id: \"dec-aaaaadabcdef\"\ndate: \"2026-12-30\"\nproject: null\nvault: null\nwork: null\nquestion_id: null\nquestion_revision: null\nform_id: null\nposition: null\nanswer_kind: \"typed\"\nanswered_at: \"2026-12-30T19:02:28.713Z\"\naffects: []\ncaptured_by: \"pi-decisions 1.0.0\"\nfiled_by: \"decision model\"\njudge_model: \"example-decider at http://127.0.0.1:9/v1\"\njudge_probability: 0.9\nsource_harness: \"pi\"\nsource_session: \"s-1\"\nsource_session_file: null\nsource_judge_id: \"5787cbdf74b51537\"\n---\n\n# drop the cache\n\n## Question\n\nThe agent's message just before the owner's answer, verbatim:\n\n> Plan A or plan B?\n\nFiled by the decision model example-decider at http://127.0.0.1:9/v1, which judged this message a decision with probability 0.90. Nobody asked for it to be filed.\n\n## Owner's answer (verbatim, captured)\n\n> drop the cache\n\nNote: none\n",
+            "front": {
+              "schema": "pi-decisions.record.v1",
+              "decision_id": "dec-aaaaadabcdef",
+              "date": "2026-12-30",
+              "project": null,
+              "vault": null,
+              "work": null,
+              "question_id": null,
+              "question_revision": null,
+              "form_id": null,
+              "position": null,
+              "answer_kind": "typed",
+              "answered_at": "2026-12-30T19:02:28.713Z",
+              "affects": [],
+              "captured_by": "pi-decisions 1.0.0",
+              "filed_by": "decision model",
+              "judge_model": "example-decider at http://127.0.0.1:9/v1",
+              "judge_probability": 0.9,
+              "source_harness": "pi",
+              "source_session": "s-1",
+              "source_session_file": null,
+              "source_judge_id": "5787cbdf74b51537"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e22",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "5787cbdf74b51537",
+      "outcome": "file",
+      "probability": 0.9
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e23",
+    "customType": "pi-decisions-filed",
+    "data": {
+      "ok": false,
+      "id": "dec-aaaaadabcdef",
+      "error": "EEXIST: file already exists, mkdir '@CWD@/blocked'",
+      "attempt": 1,
+      "retrying": true
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e24",
+    "customType": "pi-decisions-filed",
+    "data": {
+      "ok": false,
+      "id": "dec-aaaaadabcdef",
+      "error": "EEXIST: file already exists, mkdir '@CWD@/blocked'",
+      "attempt": 2,
+      "retrying": true
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e25",
+    "customType": "pi-decisions-filed",
+    "data": {
+      "ok": false,
+      "id": "dec-aaaaadabcdef",
+      "error": "EEXIST: file already exists, mkdir '@CWD@/blocked'",
+      "attempts": 3
+    }
+  },
+  {
+    "type": "custom",
+    "id": "e26",
+    "customType": "pi-decisions-judge",
+    "data": {
+      "id": "0a94302feb573458",
+      "text": "keep the logs",
+      "asked": "Plan A or plan B?",
+      "model": "example-decider at http://127.0.0.1:9/v1",
+      "state": "pending"
+    }
+  }
+]

@@ -1,5 +1,4 @@
-// A setting that can never work is reported when the settings file is read, by its name, not at the first save or
-// judgment.
+// A setting that can never work is reported when the settings file is read, by its name, not at the first save.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,23 +30,20 @@ test("a script backend's time limit that is not a number of milliseconds above 0
   }
 });
 
-test("a decision model address that is no address is reported, and records still have their backend", (t) => {
-  for (const url of [
-    "http://",
-    "https://",
-    "http://127.0.0.1:abc/v1",
-    "http://127.0.0.1:99999/v1",
-    "ftp://x.example",
-  ]) {
-    const { path, config } = read(t, { backend: { kind: "cwd" }, classifier: { url, model: "m" } });
-    assert.equal(config.judgeProblem, `${path}: classifier.url must be an http:// or https:// address`, url);
-    assert.equal(config.classifier, null, "the decision model is off");
+test("a quitWaitMs that is no number of milliseconds is reported, and the default stays in force", (t) => {
+  for (const quitWaitMs of ["3s", -1, null, true, []]) {
+    const { path, config } = read(t, { backend: { kind: "cwd" }, quitWaitMs });
+    assert.equal(config.quitProblem, `${path}: quitWaitMs must be a number of milliseconds, 0 or more`);
+    assert.equal(config.quitWaitMs, 3000);
     assert.equal(config.problem, undefined);
   }
-  for (const url of ["http://127.0.0.1:8080/v1", "https://x.example", "http://[::1]:8080/v1/"]) {
-    const { config } = read(t, { backend: { kind: "cwd" }, classifier: { url, model: "m" } });
-    assert.equal(config.judgeProblem, undefined, url);
-    assert.equal(config.classifier.url, url);
+  const both = read(t, { backend: { kind: "nowhere" }, quitWaitMs: -1 });
+  assert.equal(both.config.quitProblem, `${both.path}: quitWaitMs must be a number of milliseconds, 0 or more`);
+  assert.ok(both.config.problem, "the backend is reported too");
+  for (const quitWaitMs of [0, 200, 1.5]) {
+    const { config } = read(t, { backend: { kind: "cwd" }, quitWaitMs });
+    assert.equal(config.quitProblem, undefined);
+    assert.equal(config.quitWaitMs, quitWaitMs);
   }
 });
 

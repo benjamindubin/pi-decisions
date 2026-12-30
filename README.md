@@ -10,8 +10,7 @@ Each answer is also saved as a decision record: a Markdown file with the questio
 - **No timeout.** The panel stays until you answer or close it.
 - **Answer later.** Reopen or answer a waiting question.
 - **Proof it was saved.** Each save reads the record back and reports its location, size and SHA-256.
-- **A decision model, if you name one.** This is a small model that answers a yes-or-no question with a probability. It is off until you name one in the [settings](docs/settings.md#the-decision-model). It then judges each message you type, in the background, and files the ones it calls a decision. It asks nobody, and tells the agent nothing.
-- **Claude Code too.** With setup's hooks, `/decide`, `/answer`, `/decisions` and the decision model work in Claude Code. The question panel and `/question` work in Pi only.
+- **Claude Code too.** With setup's hooks, `/decide`, `/answer` and `/decisions` work in Claude Code. The question panel and `/question` work in Pi only.
 
 ## What it needs
 
@@ -27,6 +26,8 @@ pi install npm:pi-decisions
 ```
 
 Then start Pi, or `/reload` a running one. The question panel and the commands in Pi work now. Each decision is saved in a `decisions` folder inside the folder you work in.
+
+After an update, quit Pi, start it again and resume your session. `/reload` keeps parts of the old version in memory, and the question panel can then be missing until you restart.
 
 Run setup as well to save decisions somewhere else, to use them in Claude Code, or to have the `pi-decisions` command:
 
@@ -80,7 +81,6 @@ In Claude Code, `/decide`, `/answer` and `/decisions` never reach the agent. Cla
 | `/decide TEXT` | File your words as a decision that answers no question, and tell the agent. |
 | `/decisions` | List this session's decisions and how each was filed, then the questions still waiting, numbered. |
 | `/decisions retry` | File again, under the same ids, the decisions whose save failed. |
-| `/decisions remove N` | Move record N that the decision model filed, as /decisions numbers it, into a removed folder beside it, and say where. |
 | `pi-decisions --version` | Print the version of pi-decisions. |
 | `pi-decisions file-transcript` | File a message you typed in a Claude Code session, read from its transcript. |
 | `--transcript FILE` | The Claude Code transcript to read. Required. |
@@ -110,10 +110,7 @@ Other Pi packages can ask questions here, or show yours in a phone app. [For pac
 - Clicks reach the panel only in Pi's default fullscreen mode.
 - A package that adds a panel above the prompt while a question is open puts its panel between the question and the prompt.
 - pi-decisions tells Pi that it draws its own frame. A theme that frames such tools anyway frames the question twice.
-- The decision model misses some decisions, mostly a ruling inside a long message. Type `/decide` to be sure.
 - In Claude Code, the agent hears of `/decide` and `/answer` with your next prompt.
-- In Claude Code, the decision model must be an endpoint.
-- In Claude Code, a prompt from `claude -p`, or one queued while the agent works, is not judged.
 - A Claude Code command of yours named `/decide`, `/answer` or `/decisions` no longer runs.
 
 ## Run the tests

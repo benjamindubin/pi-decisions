@@ -1,10 +1,9 @@
 // The agent never files a decision on its own: code files every record. This test reads every text the package gives a
 // model, in Pi and in Claude Code, and fails on any instruction to file, save, record or capture a decision, or to use
 // a tool that does. The texts: each tool's description, prompt guidelines and parameter descriptions as the extension
-// registers them; the prompt files in prompts/, the judge's question and the note a Claude Code command file ends with
-// among them; and every string in the files that build what a model reads (the
-// extension, the agent texts, the Claude Code hook, its command files and the judge), since messages to a model are
-// built from them.
+// registers them; the prompt files in prompts/, the note a Claude Code command file ends with among them; and every
+// string in the files that build what a model reads (the extension, the agent texts, the Claude Code hook and its command
+// files), since messages to a model are built from them.
 //
 // One tool is allowed by name: decision_interpret, which adds the agent's marked reading to a record already filed and
 // never files one. The test fails if any other text asks for filing, or if the list names a tool that no longer exists.
@@ -23,13 +22,7 @@ const read = (/** @type {string} */ file) => readFileSync(join(repo, file), "utf
 const KNOWN = new Map([["decision_interpret", "adds a marked reading to a record already filed and never files one"]]);
 
 /** The files whose strings build text a model reads. */
-const SOURCES = [
-  "extensions/decisions.ts",
-  "lib/agent-text.mjs",
-  "lib/claude-hook.mjs",
-  "lib/claude-commands.mjs",
-  "lib/judge.mjs",
-];
+const SOURCES = ["extensions/decisions.ts", "lib/agent-text.mjs", "lib/claude-hook.mjs", "lib/claude-commands.mjs"];
 
 /**
  * Whether a text asks a model to file, save, record or capture a decision, or to use the tool that does.
@@ -98,6 +91,11 @@ test("the agent's tools ask, close settled forms and add a reading to an existin
   );
 });
 
+test("decision_ask asks the agent to name the project only when the question belongs to one", () => {
+  const ask = tools().find((tool) => tool.name === "decision_ask");
+  assert.match(ask.promptGuidelines.join("\n"), /when a question belongs to a project[^\n]*project\./i);
+});
+
 test("no tool asks the agent to file a decision, beyond the tools listed as known", () => {
   const registered = tools();
   const names = registered.map((t) => t.name);
@@ -117,7 +115,7 @@ test("no tool asks the agent to file a decision, beyond the tools listed as know
 test("no prompt file and no string a model message is built from asks the agent to file a decision", () => {
   const known = registeredKnownTexts();
   const prompts = readdirSync(join(repo, "prompts"));
-  for (const name of ["is-decision.json", "claude-command-note.txt"]) assert.ok(prompts.includes(name), name);
+  assert.ok(prompts.includes("claude-command-note.txt"));
   for (const name of prompts) {
     const text = read(join("prompts", name));
     assert.equal(asksToFile(text), false, `prompts/${name}`);

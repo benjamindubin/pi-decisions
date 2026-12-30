@@ -1,8 +1,8 @@
 // What setup is told, on the command line and in an answers file: anything it cannot take is named and nothing changes,
-// a relative path means the folder the person ran it from, and --check fails on a token problem.
+// and a relative path means the folder the person ran it from.
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { REPO, run, sandbox, snapshot } from "../helpers/setup-run.mjs";
 
@@ -53,20 +53,4 @@ test("a folder answer of ~ means the home folder", async (t) => {
   const result = await s.setup(["--answers", s.answers({ choice: "2", path: "~" })]);
   assert.equal(result.code, 0, result.out);
   assert.equal(JSON.parse(readFileSync(s.config, "utf8")).backend.path, s.home);
-});
-
-test("--check fails on a decision model token that cannot be used", async (t) => {
-  const s = sandbox(t);
-  s.withPi();
-  assert.equal((await s.setup([])).code, 0);
-  mkdirSync(dirname(s.config), { recursive: true });
-  writeFileSync(
-    s.config,
-    JSON.stringify({ backend: { kind: "cwd" }, classifier: { url: "http://127.0.0.1:9", model: "example" } }),
-  );
-  const result = await s.setup(["--check"], { env: { PI_DECISIONS_CLASSIFIER_TOKEN: "two words\n" } });
-  assert.match(result.out, /Decision model token problem/);
-  assert.match(result.out, /missing: the decision model has no usable token/);
-  assert.equal(result.code, 1, result.out);
-  assert.doesNotMatch(result.out, /pi-decisions is installed/);
 });

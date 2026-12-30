@@ -1,6 +1,6 @@
 # Reference
 
-The detail behind the [README](../README.md): what the agent can ask, what is kept of an answer, when the agent gets it, how saving works, the decision model, Claude Code, and the record format.
+The detail behind the [README](../README.md): what the agent can ask, what is kept of an answer, when the agent gets it, how saving works, Claude Code, and the record format.
 
 ## The agent's tools
 
@@ -9,6 +9,8 @@ The detail behind the [README](../README.md): what the agent can ask, what is ke
 | `decision_ask` | Asks one to four questions as a form in the panel. It has no answer field. |
 | `decision_close` | Closes a form in this session using its `formId` and a `reference` that names what settled all its unanswered questions. It changes no decision record. |
 | `decision_interpret` | The agent calls it with a decision's id and its own reading of your answer. pi-decisions adds that text to the record, in a separate section marked as written by an agent. Your answer is never changed. |
+
+`decision_ask` is a model-only tool. While active, it stays in the model's tool list when a finder hides callable tools. The model calls it directly, not from a `codemode` script. This applies in any Pi session that loads and enables the tool. Other extensions still ask through the [event bus](for-package-authors.md#asking).
 
 In Pi's terminal, the agent can close its own form once it is set aside or its panel has ended without an answer. It can also close a form another package asked in the same session if the package opted in. That form can be closed on screen, in the queue, or set aside, provided the person has not submitted it.
 
@@ -109,7 +111,6 @@ In Pi's terminal interface, short info replies (such as `/question`, `/answer`, 
 | Typed in the panel | Your words, with spaces at either end trimmed and pasted line breaks turned into spaces. |
 | On another display, such as a phone app | The option's label, or the labels you marked, or your words with spaces at either end trimmed. A note you typed in the panel before that goes with them. `source_answered_on` names the display. |
 | `/answer TEXT` or `/decide TEXT` | Your words exactly as Pi or Claude Code passes them, spaces, tabs and line breaks included. Only line breaks at the end are dropped. Claude Code's interactive screen turns a tab into spaces and drops spaces at the end of the prompt before the hook sees it. `claude -p` passes the prompt as typed. |
-| A message the decision model filed | Your message exactly as you typed it. |
 | A note | Your words, with spaces at either end trimmed and pasted line breaks turned into spaces. An empty note is stored as `none`. When `/answer TEXT` answers a question set aside, the note you typed in its panel is filed and sent with your words. |
 
 ## Answering later
@@ -162,51 +163,6 @@ Answers, open questions and where you left each panel are kept in the session, s
 
 In Claude Code, `/decide` and `/answer` try once, and a failed record waits in a private file for `/decisions retry` ([Claude Code](#claude-code)).
 
-## The decision model
-
-When the `classifier` setting names a decision model, pi-decisions asks it about each message you type, in Pi and in Claude Code, by one rule (`lib/judge.mjs`). A decision model answers closed questions with probabilities and writes no text.
-
-| Step | What happens |
-|---|---|
-| Which messages | A message you typed at the prompt, with words in it, that does not start with `/`. Not a tool result, a subagent's message, a message an extension sent, or a command. In Claude Code, the message's transcript entry must pass the rule `file-transcript` uses. |
-| What the model reads | Your message, its first 4,000 characters, and the agent's last text before it, its last 1,500 characters. The question and its definition of a decision are in `prompts/is-decision.json`. |
-| When | In the background, after your message has gone on. Your message never waits for it. |
-| Yes | A probability at or above `decisionCutoff` files your message, verbatim, through the backend. The record holds the agent's text before it as the question it answers. |
-| No | Nothing is filed and nothing is shown. |
-| No answer | A model that cannot be reached, answers with an error, takes longer than `classifierTimeoutMs`, or gives something that is not a probability files nothing. You see one line saying so, once per session. Nothing is retried, and the message is not judged again after a reload. |
-| Once | Each message is judged once and filed at most once. A message is known by where it was typed, never by its words: two messages that both say "approved" are two decisions. `/decide`, `/answer` and the panel are never put to the model. |
-
-Nobody is asked whether a message is a decision: not you, not the agent. The agent is told nothing about what the decision model files, not even a failed save. A message the model misses stays unfiled. Type `/decide` to file it.
-
-For a model in Pi, pi-decisions calls Pi's classifier interface (`ctx.modelRegistry.classify`).
-
-A System One endpoint is a server that offers the System One API, which answers closed questions about a text with probabilities. It takes a `POST` at `/systemone` below the `url` in your settings. With `http://127.0.0.1:8080/v1`, that is `http://127.0.0.1:8080/v1/systemone`. The server must accept this request:
-
-```
-POST <url>/systemone
-Content-Type: application/json
-Authorization: Bearer local
-x-classifier-token: <the token, only when one is set>
-
-{"model": "<model>", "state": {"message": "...", "assistant_before": "..."}, "questions": {"is-decision": {"type": "noul", "instructions": "...", "criteria": {"true": "...", "false": "..."}}}}
-```
-
-It must answer with a success status and this JSON:
-
-```json
-{"answers": {"is-decision": {"type": "noul", "noul": 0.73}}}
-```
-
-`noul` is System One's name for a yes-or-no question. In the answer, the `noul` field holds the probability of yes, from 0 to 1. A redirect, an error status or an answer in any other form counts as no answer.
-
-llama.cpp serves this API at `/v1/systemone` for decision models. `Bearer local` is a fixed placeholder for a local server, which needs no key.
-
-In Pi, each judgment is kept in the session when you type the message and again when it ends. A judgment still running at a `/reload` goes on, whatever the decision model setting is after the reload, and the next instance records its outcome, so the model is asked once. The record names the model that judged the message. An answer that arrives while another session is open is recorded when you return to its session in the same Pi.
-
-A quit waits up to `quitWaitMs` for judgments and every save, then stops the rest. A message whose judgment the quit stopped has no outcome in the session, so it is judged when the session starts again: a quit never costs a judgment. A save the quit did not wait for is made again at the next start. A judgment that ended, whatever its outcome, is never run again.
-
-When the decision model files a message, a DECISION card in the conversation says "Filed by the decision model" with the probability. `/decisions` marks each such record `judged N` with its probability, and `/decisions remove N` moves record N into a `removed` folder beside it and says where. The record is not deleted. A record a backend script saved cannot be moved by pi-decisions, and `/decisions remove N` says where the script saved it. The backend that saved the record decides this.
-
 ## Claude Code
 
 With the hooks setup adds, Claude Code runs `lib/claude-hook.mjs` on each prompt you submit (`UserPromptSubmit`) and each time the agent finishes a turn (`Stop`).
@@ -227,24 +183,19 @@ If the hook cannot run at all, for example after the pi-decisions folder moved, 
 
 | You type | What happens |
 |---|---|
-| `/decide TEXT` | TEXT is filed verbatim, even when a decision model setting is not valid. The prompt never reaches the agent: Claude Code shows "UserPromptSubmit operation blocked by hook" and one line with the record's id and place. The agent is told with your next prompt, in the words Pi uses. |
+| `/decide TEXT` | TEXT is filed verbatim. The prompt never reaches the agent: Claude Code shows "UserPromptSubmit operation blocked by hook" and one line with the record's id and place. The agent is told with your next prompt, in the words Pi uses. |
 | `/answer TEXT` | The same, with the agent's last message in the transcript recorded as the question TEXT answers. Claude Code has no question panel, so the last question is the agent's last message, whether or not it ended with a question. |
-| `/decisions` | Lists the records filed in this Claude Code session, then the ones kept after a failed save, as not filed. A record deleted or changed since its save is listed as missing or changed, as in Pi. The decision model's records are marked `judged N`. Nothing reaches the agent. |
+| `/decisions` | Lists the records filed in this Claude Code session, then the ones kept after a failed save, as not filed. A record deleted or changed since its save is listed as missing or changed, as in Pi. Nothing reaches the agent. |
 | `/decisions retry` | Files each kept record again, under its own id and with the same bytes, and gives one line for each, in the words Pi uses. A record filed is added to the list and its kept copy is dropped. A record that fails again stays kept. A `/decide` or `/answer` filed this way tells the agent with your next prompt, as a first save does. |
-| `/decisions remove N` | Moves judged record N into a `removed` folder beside it and says where. A record still kept, or one deleted or changed since its save, is not moved, and the reply says it is not saved, as in Pi. |
-| Any other prompt | Goes on unchanged. With a decision model endpoint set, a separate process judges it as described above. |
+| Any other prompt | Goes on unchanged. |
 
-A line about a record the decision model filed or failed to file, or about a model that cannot be reached, shows when the agent's turn ends, or with your next prompt. Claude Code shows these lines to you and does not give them to the agent. A line, and a note for the agent, leaves the session's state folder only after the hook has written the response that carries it.
+A notice, such as one about records git can stage, shows when the agent's turn ends, or with your next prompt. Claude Code shows it to you and does not give it to the agent. A notice, and a note for the agent, leaves the session's state folder only after the hook has written the response that carries it.
 
 A failed save keeps the record, exactly as it was sent, in `unfiled/<id>.json` in the session's state folder, private to you. The reply to `/decide` or `/answer` says nothing reached the agent and that `/decisions retry` files it. When the state folder cannot keep it, the reply says the record was not kept and why. Pi keeps a failed record in its session instead.
 
-`/decide` and `/answer` try their save once, because Claude Code holds your prompt until the hook replies. Pi tries twice more. A record the decision model judged a decision is saved by the separate judge process, which tries again after 2 and then 8 seconds, as Pi does, and leaves one line if it still fails. Your prompt waits for none of it.
+`/decide` and `/answer` try their save once, because Claude Code holds your prompt until the hook replies. Pi tries twice more.
 
 `/decisions retry` claims each kept file by renaming it before the save. When two retries run at once, each record goes to the one whose rename succeeded, so it is filed once. A claim left by a retry whose process has ended is filed by the next retry. A retry that fails gives the file its name back in one step, so a retry stopped at any point leaves one copy. If two copies of a record are there all the same, `/decisions` lists it once, and a retry files it once and removes both.
-
-The hook writes the prompt's event to a file in the session's state folder, written whole and then renamed into place, and starts the judge with that file's path. When the judge cannot start, the hook removes the file.
-
-The judge waits for your prompt's entry in the transcript, the one whose `promptId` matches the prompt, and applies `file-transcript`'s rule to it. When the entry does not appear within `classifierTimeoutMs`, the judgment ends as if the model had not answered. While it waits, the judge reads the transcript again only when the file's size or modification time changed. When Claude Code gives no transcript path, the judge does not wait, and one line says so. A prompt sent with `claude -p` carries no human origin in its entry, so the decision model is not asked about it.
 
 ## The record
 
@@ -291,7 +242,7 @@ Note: none
 |---|---|
 | Front matter | Each line is `key: <JSON>`: strings, numbers, null and flat lists only. |
 | `answer_kind` | `"option"` for options picked, `"typed"` when the answer includes typed words, `"volunteered"` for `/decide`. |
-| `filed_by`, `judge_model`, `judge_probability` | Only in a record the decision model filed: `"decision model"`, the model as the settings name it, and its probability of yes. A line above your words says the decision model filed it and nobody asked for it. |
+| `filed_by`, `judge_model`, `judge_probability` | Only in an older record that version 1.0.0's decision model filed without being asked: `"decision model"`, the model's name, and the probability it gave that your message was a decision. |
 | `source_*` | Where the answer came from. The list below names each field. |
 | `affects` | The work id, when the question names one. |
 | `vault` | The vault, a named collection of notes, that a decision belongs to when it belongs to no project. A question or `--vault` names it. It is only a label: the record is saved where your settings say. |
@@ -309,7 +260,7 @@ A record has only the `source_*` fields that apply to it.
 | `source_entry_id` | The entry in Pi's session that holds the tool call. |
 | `source_command` | The command you typed, such as `/decide`. |
 | `source_answered_on` | The other display you answered on. |
-| `source_judge_id` | The message in Pi that the decision model filed. |
+| `source_judge_id` | Only in an older record: the message in Pi that the decision model filed. |
 | `source_transcript`, `source_message`, `source_prompt_id` | The Claude Code transcript, and the message or prompt in it. |
 
 `<who>` names the writer of an interpretation:

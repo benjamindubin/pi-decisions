@@ -1,6 +1,6 @@
 # Settings
 
-`script/setup` asks where decision records are saved and writes the answer to the settings file. To change it, run `script/setup --reconfigure`. The other settings ship with their defaults. Change decision model settings in the file, then run `/reload` in Pi. Pi reads the panel setting again for each question. Claude Code reads the file again at each prompt.
+`script/setup` asks where decision records are saved and writes the answer to the settings file. To change it, run `script/setup --reconfigure`. The other settings ship with their defaults, and you change them in the file. Pi reads the panel setting again for each question, and the quit setting when a session starts or after `/reload`. Claude Code reads the file again at each prompt.
 
 ## Where records go
 
@@ -18,7 +18,7 @@ An ignore file cannot stop git from tracking a record it already tracks, such as
 
 pi-decisions follows symbolic links to the records folder's real place, then looks for a `.git` folder or file above it before it runs git. A save outside a working tree never runs git. Without git installed, nothing is asked. Git runs with the folder's file system monitor, hooks and fetching turned off, and only from an absolute entry of your `PATH`, so a folder you opened cannot choose a program for it to start. A record saved through a script backend is the script's to keep out of git.
 
-A decision record gets the permissions any new file gets in its folder under your umask, usually readable by others when the folder lets them in. The records folder is yours, so pi-decisions leaves its permissions alone. What pi-decisions keeps elsewhere that can hold your words is private to you: folders 0700 and files 0600 under `~/.local/state/pi-decisions`, or `$XDG_STATE_HOME/pi-decisions`. That covers Claude Code's hook state, with each prompt the decision model reads, and setup's install record.
+A decision record gets the permissions any new file gets in its folder under your umask, usually readable by others when the folder lets them in. The records folder is yours, so pi-decisions leaves its permissions alone. What pi-decisions keeps elsewhere that can hold your words is private to you: folders 0700 and files 0600 under `~/.local/state/pi-decisions`, or `$XDG_STATE_HOME/pi-decisions`. That covers Claude Code's hook state and setup's install record.
 
 [Saving records with a script](backend.md) describes what a script receives and what it prints. `timeoutMs` is optional: a number of milliseconds, more than 0. A script attempt that runs longer is stopped and counts as failed. Without it, the limit is 30 seconds. Any other value is reported when Pi starts, by Claude Code when it would file a record, and by `script/setup --check`.
 
@@ -32,38 +32,23 @@ A `maxQuestionLength` setting that is not a whole number of 1 or more uses the d
 
 If the setting becomes invalid during a session, the next question uses the default without a new warning. Once corrected, the new limit applies to the next question without a reload.
 
-## The decision model
-
-A decision model can judge each message you type and file the ones it calls a decision. It is off until you name one.
+## Quitting Pi
 
 | Setting | What it does | Default |
 |---|---|---|
-| `classifier` | The decision model: `null` for none, `{"model": "provider/id"}` for a decision model available in Pi, or `{"url": URL, "model": NAME}` for a System One endpoint, a server that answers the request shown in [the reference](reference.md#the-decision-model). A model in Pi works only in Pi. Claude Code needs an endpoint. | `null` |
-| `decisionCutoff` | The probability of yes, from 0 to 1, at or above which a message is filed. | `0.5` |
-| `classifierTimeoutMs` | The longest one judgment may take, in milliseconds. In Claude Code the wait for the message to appear in the transcript counts too. A judgment that takes longer files nothing and counts as the model not answering: one line, once per session, and no second try. | `30000` |
-| `quitWaitMs` | How long quitting Pi waits for judgments still running and for records still being saved, in milliseconds. A message whose judgment the quit stopped is judged when the session starts again. | `3000` |
+| `quitWaitMs` | How long quitting Pi waits for records still being saved, in milliseconds. A record not saved by then is saved when the session starts again. | `3000` |
 
-For example:
+A `quitWaitMs` setting that is not a number of 0 or more uses the default. Pi warns at each session start, and `script/setup --check` reports it.
 
-```json
-{
-  "backend": { "kind": "cwd" },
-  "classifier": { "url": "http://127.0.0.1:8080/v1", "model": "example-model" },
-  "decisionCutoff": 0.5
-}
-```
+## Settings no longer used
 
-An endpoint that needs a token gets it from the `PI_DECISIONS_CLASSIFIER_TOKEN` environment variable, or else from `classifierToken` in `secrets.json` beside the settings file. Make that file readable only by you: `chmod 600 ~/.config/pi-decisions/secrets.json`, or the `secrets.json` beside your settings file when it is elsewhere.
+Version 1.0.0 could ask a decision model about each message you typed. This version judges no message, and `/decide` saves a decision. The settings `classifier`, `decisionCutoff` and `classifierTimeoutMs` have no effect, whatever they hold, and neither does `secrets.json` beside the settings file.
 
-The token goes in the `x-classifier-token` header, and only to that endpoint, since a redirect is refused. A token must be printable ASCII with no line break or other control character and no space at either end. pi-decisions refuses any other token before sending a request and judges nothing until it is fixed. The package never shows the token: an error from the request has it removed, whole and in any piece of six or more characters.
-
-If `secrets.json` is there but cannot be read or is not valid JSON, no message is judged, and the reason names the file without quoting it. A missing file means no token.
-
-A decision model setting that is not valid turns only the decision model off. Pi says why when it starts, Claude Code says why with the next message, and `/decide`, `/answer` and the panel still file. `script/setup --check` names the decision model and where its token comes from, and exits with an error when the token cannot be used.
+While `classifier` holds anything but `null`, Pi and Claude Code tell you once per session that nothing is judged, and `script/setup --check` says the same. To stop the notice, delete `classifier` from the settings file. pi-decisions never deletes it for you.
 
 ## Claude Code
 
-Interactive setup asks whether to add two hooks to Claude Code's user settings file, `~/.claude/settings.json`, or the one in `$CLAUDE_CONFIG_DIR`. The hooks make `/decide`, `/answer` and `/decisions` work in Claude Code, and let the decision model judge what you type there. The same approval adds a command file for each command to Claude Code's commands folder, so that its screen knows them ([reference](reference.md#claude-code)).
+Interactive setup asks whether to add two hooks to Claude Code's user settings file, `~/.claude/settings.json`, or the one in `$CLAUDE_CONFIG_DIR`. The hooks make `/decide`, `/answer` and `/decisions` work in Claude Code. The same approval adds a command file for each command to Claude Code's commands folder, so that its screen knows them ([reference](reference.md#claude-code)).
 
 A command file that was there before is yours, whatever it holds. Setup leaves it as it is and never removes it. The command still works, because Claude Code knows it from your file.
 
