@@ -30,6 +30,8 @@ It exits 0 when the record is saved, and any other code when it is not.
 
 The script runs in the working folder of whatever runs it, and inherits that process's environment: the session's working folder and Pi's environment for an answer given in Pi, or the folder and environment of a `pi-decisions file-transcript` command, or Claude Code's working folder and the hook's environment for a record filed in Claude Code.
 
+For a record from Pi, `PI_SESSION_ID` is the ID of the session where the decision was made, even on retry. A script can use it to find the session's project when the record names none. When the Pi session is unknown, pi-decisions leaves the variable unset, even if it was inherited. This includes `file-transcript` and Claude Code. The JSON request is unchanged.
+
 In each case, `PATH` keeps only its absolute entries. A program named without a folder is looked up in those entries, so a file of the same name in the working folder is never run in its place. `PYTHONPATH` loses its empty entries, because Python reads each one as the current folder.
 
 ## File into projects with agent-projects

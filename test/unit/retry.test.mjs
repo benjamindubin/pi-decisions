@@ -30,6 +30,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs
 const dir = ${JSON.stringify(dir)};
 const count = existsSync(dir + "/attempts") ? readFileSync(dir + "/attempts", "utf8").length : 0;
 appendFileSync(dir + "/attempts", "x");
+appendFileSync(dir + "/sessions", JSON.stringify(process.env.PI_SESSION_ID ?? null) + "\\n");
 if (existsSync(dir + "/broken") || count < ${failures}) { console.error("the store is offline"); process.exit(1); }
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
@@ -190,8 +191,14 @@ test("when the retries fail, the person is told once for the whole form, and the
   assert.equal(f.messages.filter((m) => m.customType === "pi-decisions-not-filed").length, 1);
 });
 
-test("/decisions retry files the failed records again under the same ids", async () => {
-  const dir = tempDir();
+test("/decisions retry files under the same decision id and original Pi session id", async (t) => {
+  const inherited = process.env.PI_SESSION_ID;
+  t.after(() => {
+    if (inherited === undefined) delete process.env.PI_SESSION_ID;
+    else process.env.PI_SESSION_ID = inherited;
+  });
+  process.env.PI_SESSION_ID = "inherited-session";
+  const dir = tempDir(undefined, t);
   writeFileSync(join(dir, "broken"), "");
   const f = fakePi(flakyBackend(dir));
   const running = f.tools.get("decision_ask").execute("call-1", { questions: [STORAGE] }, undefined, undefined, f.ctx);
@@ -200,9 +207,14 @@ test("/decisions retry files the failed records again under the same ids", async
   await until(() => f.notices.some((n) => /not filed/i.test(n)));
   const [id] = f.messages.find((m) => m.customType === "pi-decisions-answer").details.decisionIds;
   rmSync(join(dir, "broken"));
+  f.ctx.sessionManager.getSessionId = () => "another-session";
   assert.ok(f.commands.get("decisions"), "the command exists");
   await f.commands.get("decisions").handler("retry", f.ctx);
-  assert.ok(attempts(dir) >= 4, "the retry tried again");
+  const sessions = readFileSync(join(dir, "sessions"), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(sessions, ["s-1", "s-1", "s-1", "s-1"], "the first save and all retries name the original session");
   assert.ok(
     f.notices.some((n) => n.includes(id) && /filed/i.test(n) && !/not filed/i.test(n)),
     `the person is told the record is now filed: ${JSON.stringify(f.notices)}`,

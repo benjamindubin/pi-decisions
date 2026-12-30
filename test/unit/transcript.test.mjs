@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { main } from "../../lib/cli.mjs";
 import { findTyped, readTranscript, typedBy } from "../../lib/transcript.mjs";
-import { tempDir } from "../helpers/fixtures.mjs";
+import { SCRIPT_OK, tempDir } from "../helpers/fixtures.mjs";
 
 const human = { kind: "human" };
 const lines = [
@@ -194,6 +194,26 @@ test("the command files a typed message through the backend and prints the recei
   assert.match(record, /## Owner's answer \(verbatim, captured\)\n\n> ship today\n/);
   assert.match(record, /^source_harness: "claude-code"$/m);
   assert.match(record, /^answer_kind: "typed"$/m);
+});
+
+test("file-transcript does not pass a Pi session inherited from the shell to its backend", () => {
+  const { dir, path } = transcript();
+  const script = join(dir, "save.cjs");
+  const observed = join(dir, "session.json");
+  writeFileSync(
+    script,
+    `${SCRIPT_OK}fs.writeFileSync(${JSON.stringify(observed)}, JSON.stringify(process.env.PI_SESSION_ID ?? null));`,
+  );
+  const config = join(dir, "config.json");
+  writeFileSync(config, JSON.stringify({ backend: { kind: "script", command: [process.execPath, script] } }));
+  const command = fileURLToPath(new URL("../../bin/pi-decisions", import.meta.url));
+  const ran = spawnSync(process.execPath, [command, "file-transcript", "--transcript", path, "--message", "u-typed"], {
+    encoding: "utf8",
+    cwd: dir,
+    env: { ...process.env, PI_DECISIONS_CONFIG: config, PI_SESSION_ID: "inherited-session", TARGET: dir },
+  });
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.equal(JSON.parse(readFileSync(observed, "utf8")), null);
 });
 
 test("the command refuses a picker answer and files nothing", async () => {
