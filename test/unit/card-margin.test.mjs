@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import load from "../../extensions/decisions.ts";
 import { ANSWER_ENTRY } from "../../lib/desk.mjs";
-import { bus, tempDir } from "../helpers/fixtures.mjs";
+import { bus, tempDir, until } from "../helpers/fixtures.mjs";
 import { SET_ASIDE } from "../helpers/pi-session.mjs";
 
 const WIDTHS = [80, 120, 160];
@@ -142,10 +142,10 @@ test("a question from another package opens a panel with Pi's margin, and its se
     options: [{ label: "Memory" }, { label: "Disk" }],
     recommended: "Memory",
   });
-  while (!f.widget(80).length) await new Promise((r) => setImmediate(r));
+  await until(() => f.widget(80).length > 0, "the panel");
   for (const width of WIDTHS) assert.deepEqual(corners(f.widget(width)), expected(width), `panel, width ${width}`);
   for (const key of SET_ASIDE) f.send(key);
-  while (f.widget(80).length !== 1) await new Promise((r) => setImmediate(r));
+  await until(() => f.widget(80).length === 1, "the set-aside line");
   for (const width of WIDTHS) {
     const [line] = f.widget(width);
     assert.match(line, /DECISION/);
