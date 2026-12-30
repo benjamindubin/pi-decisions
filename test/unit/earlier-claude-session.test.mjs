@@ -98,15 +98,15 @@ test("/decisions lists the records of a session with judged messages, without th
   const { reason } = await submit(t, h, "/decisions");
   const lines = reason.split("\n");
   assert.equal(lines.length, 3, reason);
-  assert.match(lines[0], /^dec-a30c7ed91e95 {2}-> {2}\/.*\/records\/.*-go-with-plan-b-dec-a30c7ed91e95\.md$/);
-  assert.match(lines[1], /^dec-fbd945d4cb1f {2}-> {2}\/.*\/records\/.*-keep-the-cache-dec-fbd945d4cb1f\.md$/);
-  assert.match(lines[2], /^dec-1c6987449b11 {2}-> {2}not filed: /);
+  assert.match(lines[0], /^dec-aaaaacabcdef {2}-> {2}\/.*\/records\/.*-go-with-plan-b-dec-aaaaacabcdef\.md$/);
+  assert.match(lines[1], /^dec-aaaabbabcdef {2}-> {2}\/.*\/records\/.*-keep-the-cache-dec-aaaabbabcdef\.md$/);
+  assert.match(lines[2], /^dec-aaaaaaabcdef {2}-> {2}not filed: /);
 });
 
 test("/decisions retry files a judged record version 1.0.0 kept, with its id and bytes, and the agent is told nothing", async (t) => {
   const h = home(t);
   earlierClaudeState(h.dir);
-  const kept = join(h.state, "unfiled", "dec-1c6987449b11.json");
+  const kept = join(h.state, "unfiled", "dec-aaaaaaabcdef.json");
   const { sent } = JSON.parse(readFileSync(kept, "utf8"));
   const path = join(h.dir, "records", sent.fileName);
   assert.equal((await submit(t, h, "/decisions retry")).reason, `${sent.id} filed: ${path}.`);
