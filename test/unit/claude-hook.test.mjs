@@ -56,15 +56,6 @@ const assistant = (/** @type {string} */ text, uuid = "a-1") => ({
   sessionId: "s-1",
   message: { role: "assistant", content: [{ type: "text", text }] },
 });
-const _typed = (/** @type {string} */ text, /** @type {string} */ promptId, origin = true) => ({
-  type: "user",
-  uuid: `u-${promptId}`,
-  promptId,
-  sessionId: "s-1",
-  timestamp: "2026-11-09T15:00:00Z",
-  ...(origin ? { origin: { kind: "human" } } : {}),
-  message: { role: "user", content: text },
-});
 
 /**
  * Runs the hook as Claude Code does and returns its parsed output, or null when it printed nothing.

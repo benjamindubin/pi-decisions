@@ -100,7 +100,7 @@ test("setup's install record and its folder are private under umask 022", (t) =>
   assertPrivate(join(dir, ".local", "state", "pi-decisions"));
 });
 
-test("in Pi, filing under umask 022 keep nothing of the person's words outside the records folder", async (t) => {
+test("in Pi, filing under umask 022 keeps nothing of the person's words outside the records folder", async (t) => {
   const s = session();
   const state = join(s.cwd, "state");
   const saved = process.env.XDG_STATE_HOME;

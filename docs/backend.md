@@ -26,8 +26,6 @@ It exits 0 when the record is saved, and any other code when it is not.
 - For `"interpret"`, the script replaces the saved record. The new record is the old one, byte for byte up to its final line breaks, then a blank line and the interpretation section. Only the line breaks at the very end of the old record are replaced.
 - A script that runs longer than its time limit is stopped, and that attempt counts as failed. [Settings](settings.md) gives the limit and how to change it.
 
-`/decisions remove N` does not call the script. pi-decisions cannot move a record a script saved, so it says where the script saved it.
-
 The script runs in the working folder of whatever runs it, and inherits that process's environment: the session's working folder and Pi's environment for an answer given in Pi, or the folder and environment of a `pi-decisions file-transcript` command, or Claude Code's working folder and the hook's environment for a record filed in Claude Code.
 
 For a record from Pi, `PI_SESSION_ID` is the ID of the session where the decision was made, even on retry. A script can use it to find the session's project when the record names none. When the Pi session is unknown, pi-decisions leaves the variable unset, even if it was inherited. This includes `file-transcript` and Claude Code. The JSON request is unchanged.
