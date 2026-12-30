@@ -9,7 +9,7 @@ import { VERSION } from "../../lib/version.mjs";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (/** @type {string} */ file) => readFileSync(join(repo, file), "utf8");
 
-test("the repository and its package have the MIT license, and nothing keeps npm from publishing the package", () => {
+test("the repository and its package have the MIT license, and package.json has no private field", () => {
   assert.equal(JSON.parse(read("repo.json")).license, "MIT");
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.license, "MIT");
