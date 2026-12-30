@@ -24,7 +24,7 @@
     "noneJudged": "pi-decisions: no message is judged: {problem}.",
     "unreadableLine": "{count} line of this session's list in {path} could not be read, so /decisions leaves it out.",
     "unreadableLines": "{count} lines of this session's list in {path} could not be read, so /decisions leaves them out.",
-    "noPromptId": "pi-decisions: Claude Code gave a message no prompt id, so the decision model cannot find it in the transcript and does not judge it.",
+    "notJudged": "pi-decisions: the messages you type are no longer judged, so none is filed on its own. /decide saves a decision. To stop this notice, delete classifier from {path}.",
     "unreachable": "pi-decisions: the decision model could not be reached, so no message is judged now: {reason}."
   },
   "commands": {
@@ -141,7 +141,7 @@
   "claude": {
     "commandDescription": "{summary} (pi-decisions)",
     "textHint": "TEXT",
-    "decisionsHint": "[retry | remove N]",
+    "decisionsHint": "[retry]",
     "keptFileWrong": "the kept file does not hold {id}",
     "notKeptEither": "It could not be kept for /decisions retry either ({error}).",
     "keptCopyStays": "Its kept copy could not be removed ({error}), so /decisions retry may file it again.",
@@ -155,13 +155,8 @@
     "notFiledNothingSent": "Not filed: {error}. Nothing reached the agent. {kept}",
     "filedAs": "Filed as {id}: {location}.",
     "keptCopyUnreadable": "its kept copy cannot be read",
-    "decisionsUsage": "Type /decisions to list this session's records, /decisions retry, or /decisions remove N.",
+    "decisionsUsage": "Type /decisions to list this session's records, or /decisions retry to file again the ones not saved.",
     "noneYet": "No decisions filed in this session yet.",
-    "noTranscriptPath": "Claude Code gave no transcript path",
-    "judgeTooSlow": "it did not answer in time",
-    "judgedFiled": "pi-decisions: the decision model filed your message as a decision ({probability}): {location}.",
-    "removeAside": "/decisions remove N moves it aside.",
-    "judgedNotFiled": "pi-decisions: the decision model judged your message a decision, but it was not filed after retrying: {error}. {kept}",
     "couldNotRun": "pi-decisions could not run the command."
   },
   "setup": {

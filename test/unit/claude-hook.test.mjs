@@ -1,10 +1,8 @@
 // The Claude Code hook, run exactly as Claude Code runs it: `node lib/claude-hook.mjs <action>` with the event as JSON on
-// standard input, against a real transcript file in a throwaway folder, with a stand-in decision-model endpoint.
+// standard input, against a real transcript file in a throwaway folder.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import fs, {
-  appendFileSync,
-  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -19,18 +17,9 @@ import { syncBuiltinESMExports } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import {
-  answerPrompt,
-  deliver,
-  judgeInBackground,
-  leave,
-  onPrompt,
-  stateFolder,
-  take,
-} from "../../lib/claude-hook.mjs";
+import { answerPrompt, deliver, leave, onPrompt, stateFolder, take } from "../../lib/claude-hook.mjs";
 import { readFront } from "../../lib/record.mjs";
-import { SCRIPT_OK, tempDir, untilExit } from "../helpers/fixtures.mjs";
-import { standIn } from "../helpers/stand-in.mjs";
+import { tempDir, untilExit } from "../helpers/fixtures.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const HOOK = join(repo, "lib", "claude-hook.mjs");
@@ -49,7 +38,6 @@ function home(t, settings = {}) {
   writeFileSync(transcript, "");
   /** @type {Record<string, string | undefined>} */
   const env = { ...process.env, PI_DECISIONS_CONFIG: config, XDG_STATE_HOME: join(dir, "state") };
-  delete env.PI_DECISIONS_CLASSIFIER_TOKEN;
   return { dir, records, transcript, env };
 }
 
@@ -68,7 +56,7 @@ const assistant = (/** @type {string} */ text, uuid = "a-1") => ({
   sessionId: "s-1",
   message: { role: "assistant", content: [{ type: "text", text }] },
 });
-const typed = (/** @type {string} */ text, /** @type {string} */ promptId, origin = true) => ({
+const _typed = (/** @type {string} */ text, /** @type {string} */ promptId, origin = true) => ({
   type: "user",
   uuid: `u-${promptId}`,
   promptId,
@@ -175,7 +163,7 @@ test("a command without words files nothing and still never reaches the agent", 
   assert.deepEqual(recordsIn(h.records), []);
 });
 
-test("without a decision model, an ordinary prompt passes through untouched", async (t) => {
+test("an ordinary prompt passes through untouched", async (t) => {
   const h = home(t);
   assert.equal(await run(t, "user-prompt-submit", promptEvent(h, "go with plan B", "p-1"), h.env), null);
 });
@@ -186,143 +174,13 @@ test("the hook lets everything through when its input is not JSON", async (t) =>
   assert.equal(await run(t, "stop", null, h.env, ""), null);
 });
 
-// The kill timer fails the test, naming it, if the record never comes.
-test("a typed decision is judged in the background, filed with the model's probability, and shown to the person only", {
-  timeout: 30_000,
-}, async (t) => {
-  const server = await standIn(() => 0.81);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "example-decider" } });
-  write(h.transcript, [assistant("Plan A or plan B?")]);
-  const event = promptEvent(h, "go with plan B", "p-1");
-  // Claude Code writes the prompt's entry after the hook has returned.
-  assert.equal(await run(t, "user-prompt-submit", event, h.env), null, "the prompt goes on at once, unchanged");
-  write(h.transcript, [typed("go with plan B", "p-1")]);
-  /** @type {any} */
-  let shown = null;
-  while (!shown) shown = await run(t, "stop", { session_id: "s-1", hook_event_name: "Stop" }, h.env);
-  assert.match(
-    shown.systemMessage,
-    /^pi-decisions: the decision model filed your message as a decision \(0\.81\): .*\.md\./,
-  );
-  const [record] = recordsIn(h.records);
-  const front = readFront(record);
-  assert.equal(front.filed_by, "decision model");
-  assert.equal(front.judge_probability, 0.81);
-  assert.equal(front.source_message, "u-p-1");
-  assert.match(record, /> Plan A or plan B\?/);
-  assert.equal(server.got[0].body.state.message, "go with plan B");
-  assert.equal(server.got[0].body.state.assistant_before, "Plan A or plan B?");
-  const next = await run(t, "user-prompt-submit", promptEvent(h, "/decisions", "p-2"), h.env);
-  assert.match(next.reason, /^judged 1 \(0\.81\): dec-/);
-  assert.equal(next.hookSpecificOutput.additionalContext, undefined, "the agent is told nothing of it");
-});
-
-test("below the cut-off, or for a message the person did not type, nothing is filed", async (t) => {
-  const server = await standIn((body) => (body.state.message === "is it built?" ? 0.2 : 0.9));
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" }, decisionCutoff: 0.5 });
-  write(h.transcript, [typed("is it built?", "p-1"), typed("approved", "p-2", false)]);
-  assert.equal(await judgeInBackground(promptEvent(h, "is it built?", "p-1"), { env: h.env }), "skipped");
-  assert.equal(await judgeInBackground(promptEvent(h, "approved", "p-2"), { env: h.env }), "not typed");
-  assert.equal(server.got.length, 1, "a message not typed by the person is never sent to the model");
-  assert.deepEqual(recordsIn(h.records), []);
-});
-
-test("a model that cannot be reached files nothing and is told to the person once per session", async (t) => {
-  const h = home(t, { classifier: { url: "http://127.0.0.1:9/v1", model: "m" } });
-  write(h.transcript, [typed("approved", "p-1"), typed("ship it", "p-2")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "approved", "p-1"), { env: h.env }), "unreachable");
-  assert.equal(await judgeInBackground(promptEvent(h, "ship it", "p-2"), { env: h.env }), "unreachable");
-  const shown = await run(t, "stop", { session_id: "s-1" }, h.env);
-  assert.equal(shown.systemMessage.split("\n").length, 1);
-  assert.match(shown.systemMessage, /could not be reached/);
-  assert.deepEqual(recordsIn(h.records), []);
-});
-
-test("a prompt whose entry never appears is given up at the time limit", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" }, classifierTimeoutMs: 50 });
-  assert.equal(await judgeInBackground(promptEvent(h, "approved", "p-9"), { env: h.env }), "not found");
-  assert.equal(server.got.length, 0);
-  const shown = await run(t, "stop", { session_id: "s-1" }, h.env);
-  assert.match(shown.systemMessage, /could not be reached, so no message is judged now: no answer within 50 ms/);
-});
-
-test("a decision model given as a Pi model is reported once and judges nothing in Claude Code", async (t) => {
-  /** @type {any[]} */
-  const started = [];
-  const h = home(t, { classifier: { model: "example/decider" } });
-  /** @type {any} */
-  const out = await onPrompt(promptEvent(h, "approved", "p-1"), { env: h.env, spawnJudge: (e) => started.push(e) });
-  assert.match(String(out?.systemMessage), /can be used only inside Pi/);
-  assert.equal(
-    await onPrompt(promptEvent(h, "approved", "p-2"), { env: h.env, spawnJudge: (e) => started.push(e) }),
-    null,
-  );
-  assert.deepEqual(started, []);
-});
-
-test("commands are never judged, and only a configured endpoint starts the judge", async (t) => {
-  /** @type {any[]} */
-  const started = [];
-  const h = home(t, { classifier: { url: "http://127.0.0.1:9/v1", model: "m" } });
-  await onPrompt(promptEvent(h, "/review this", "p-1"), { env: h.env, spawnJudge: (e) => started.push(e) });
-  await onPrompt(promptEvent(h, "approved", "p-2"), { env: h.env, spawnJudge: (e) => started.push(e) });
-  assert.deepEqual(
-    started.map((e) => e.prompt_id),
-    ["p-2"],
-  );
-});
-
-test("/decisions remove N moves a judged record aside and says where; a record the person filed has no number", async (t) => {
-  const server = await standIn(() => 0.7);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  await run(t, "user-prompt-submit", promptEvent(h, "/decide keep the cache", "p-0"), h.env);
-  write(h.transcript, [typed("drop the cache", "p-1")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "filed");
-  const list = await run(t, "user-prompt-submit", promptEvent(h, "/decisions", "p-2"), h.env);
-  const lines = list.reason.split("\n");
-  assert.match(lines[0], /^dec-[0-9a-f]{12} {2}-> /);
-  assert.match(lines[1], /^judged 1 \(0\.70\): dec-/);
-  const moved = await run(t, "user-prompt-submit", promptEvent(h, "/decisions remove 1", "p-3"), h.env);
-  assert.match(moved.reason, /^Moved dec-[0-9a-f]{12} to .*records\/removed\/.*\.md\. It is no longer listed\.$/);
-  assert.equal(recordsIn(h.records).length, 1);
-  assert.equal(recordsIn(join(h.records, "removed")).length, 1);
-  const missing = await run(t, "user-prompt-submit", promptEvent(h, "/decisions remove 1", "p-4"), h.env);
-  assert.match(missing.reason, /no record 1 filed by the decision model/);
-});
-
-test("a prompt far larger than a pipe holds reaches the judge whole and is filed whole", {
-  timeout: 60_000,
-}, async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
+test("a prompt far larger than a pipe holds reaches the hook whole and is filed whole", async (t) => {
+  const h = home(t);
   const big = `approved: ${"x".repeat(2_000_000)} END`;
-  const event = promptEvent(h, big, "p-big");
-  assert.equal(await run(t, "user-prompt-submit", event, h.env), null);
-  write(h.transcript, [typed(big, "p-big")]);
-  await new Promise((resolve, reject) => {
-    const end = Date.now() + 30_000;
-    const poll = () => {
-      const [record] = recordsIn(h.records);
-      if (record?.includes(" END")) resolve(undefined);
-      else if (Date.now() > end) reject(new Error("the record never came"));
-      else setTimeout(poll, 20);
-    };
-    poll();
-  });
-  // The notice is the judge's last write: once it is shown, the judge leaves nothing more in this test's folder.
-  /** @type {any} */
-  let shown = null;
-  while (!shown) shown = await run(t, "stop", { session_id: "s-1", hook_event_name: "Stop" }, h.env);
-  assert.match(shown.systemMessage, /filed your message as a decision/);
+  const out = await run(t, "user-prompt-submit", promptEvent(h, `/decide ${big}`, "p-big"), h.env);
+  assert.match(out.reason, /^Filed as dec-/);
   const [record] = recordsIn(h.records);
   assert.ok(record.includes(`> ${big}\n`), "the whole prompt is in the record");
-  assert.equal(server.got[0].body.state.message.length, 4000, "the model reads its first 4,000 characters");
 });
 
 test("messages left by several processes while a hook takes them arrive whole, each exactly once", {
@@ -365,15 +223,6 @@ test("messages left by several processes while a hook takes them arrive whole, e
   assert.equal(new Set(got.map((m) => m.split(":")[0])).size, writers * each);
 });
 
-test("a decision model setting that is not valid turns only the judge off: /decide and /answer still file", async (t) => {
-  const h = home(t, { classifier: { url: "http://127.0.0.1:9/v1", model: "m" }, decisionCutoff: 2 });
-  const out = await run(t, "user-prompt-submit", promptEvent(h, "/decide keep the cache", "p-1"), h.env);
-  assert.match(out.reason, /^Filed as dec-/);
-  assert.equal(recordsIn(h.records).length, 1);
-  const next = await run(t, "user-prompt-submit", promptEvent(h, "approved", "p-2"), h.env);
-  assert.match(next.systemMessage, /no message is judged: .*decisionCutoff must be a number from 0 to 1/);
-});
-
 test("a record git could stage is told to the person once per session, and never to the agent", async (t) => {
   const h = home(t);
   execFileSync("git", ["init", "-q"], { cwd: h.dir });
@@ -411,66 +260,6 @@ test("/decide whose record saved but whose session list could not be updated rep
   );
   assert.doesNotMatch(out.reason, /Not filed/);
   assert.equal(recordsIn(h.records).length, 1);
-});
-
-test("a judged record that saved but whose session list could not be updated is told as filed, once", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  listUnwritable(h);
-  write(h.transcript, [typed("drop the cache", "p-1")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "filed");
-  const notices = take(stateFolder("s-1", h.env), "notices");
-  assert.equal(notices.length, 1);
-  assert.match(
-    notices[0],
-    /^pi-decisions: the decision model filed your message as a decision \(0\.90\): .*\.md\. This session's list could not be updated \(.+\), so \/decisions does not show it\.$/,
-  );
-  assert.doesNotMatch(notices[0], /not filed/);
-  assert.equal(recordsIn(h.records).length, 1);
-});
-
-test("/decisions remove N follows the backend that saved the record, not the one set now", async (t) => {
-  const server = await standIn(() => 0.7);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  const config = String(h.env.PI_DECISIONS_CONFIG);
-  const script = join(h.dir, "save.cjs");
-  writeFileSync(script, SCRIPT_OK);
-  const kept = join(h.dir, "kept");
-  h.env.TARGET = kept;
-  const settings = (/** @type {any} */ backend) =>
-    writeFileSync(config, JSON.stringify({ backend, classifier: { url: server.url, model: "m" } }));
-  // Saved to a folder, then the setting moves to a script: the record is still moved aside.
-  write(h.transcript, [typed("drop the cache", "p-1")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "filed");
-  settings({ kind: "script", command: [process.execPath, script] });
-  const moved = await run(t, "user-prompt-submit", promptEvent(h, "/decisions remove 1", "p-2"), h.env);
-  assert.match(moved.reason, /^Moved dec-[0-9a-f]{12} to .*records\/removed\/.*\.md\. It is no longer listed\.$/);
-  // Saved by the script, then the setting moves back to a folder: pi-decisions still leaves it to the script.
-  write(h.transcript, [typed("ship it", "p-3")]);
-  process.env.TARGET = kept;
-  t.after(() => delete process.env.TARGET);
-  assert.equal(await judgeInBackground(promptEvent(h, "ship it", "p-3"), { env: h.env }), "filed");
-  settings({ kind: "folder", path: h.records });
-  const left = await run(t, "user-prompt-submit", promptEvent(h, "/decisions remove 1", "p-4"), h.env);
-  assert.match(left.reason, /was saved by your backend script at .*kept.*, so pi-decisions cannot move it/);
-});
-
-test("/decisions remove N whose move worked but whose session list could not be updated reports it moved", async (t) => {
-  const server = await standIn(() => 0.7);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  write(h.transcript, [typed("drop the cache", "p-1")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "filed");
-  mkdirSync(join(stateFolder("s-1", h.env), "removed.jsonl"));
-  const moved = await run(t, "user-prompt-submit", promptEvent(h, "/decisions remove 1", "p-2"), h.env);
-  assert.match(
-    moved.reason,
-    /^Moved dec-[0-9a-f]{12} to .*records\/removed\/.*\.md\. This session's list could not be updated \(.+\), so \/decisions still lists it at its old place\.$/,
-  );
-  assert.equal(recordsIn(h.records).length, 0);
-  assert.equal(recordsIn(join(h.records, "removed")).length, 1);
 });
 
 test("/decide whose list was updated but whose note for the agent could not be queued blames only the note", async (t) => {
@@ -605,55 +394,6 @@ test("a retry that fails again keeps the record with the new error and leaves no
   assert.match(list.reason, /not filed: /);
 });
 
-test("a judged yes whose save fails is retried in the background, kept, numbered, and filed by /decisions retry", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  h.env.PI_DECISIONS_RETRY_DELAYS_MS = "0,0";
-  const heal = breakRecords(h);
-  write(h.transcript, [typed("drop the cache", "p-1")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "failed");
-  assert.equal(server.got.length, 1, "judged once; only the save is retried");
-  const notices = take(stateFolder("s-1", h.env), "notices");
-  assert.equal(notices.length, 1);
-  assert.match(
-    notices[0],
-    /^pi-decisions: the decision model judged your message a decision, but it was not filed after retrying: .+\. Run \/decisions retry to file again\.$/,
-  );
-  const [name] = keptFiles(h);
-  const kept = keptFile(h, name);
-  assert.equal(kept.command, null);
-  const list = await run(t, "user-prompt-submit", promptEvent(h, "/decisions", "p-2"), h.env);
-  assert.match(list.reason, /^judged 1 \(0\.90\): dec-[0-9a-f]{12} {2}-> {2}not filed: /);
-  assert.ok(list.reason.includes(`${kept.sent.id}  ->  not filed: `));
-  const removed = await run(t, "user-prompt-submit", promptEvent(h, "/decisions remove 1", "p-3"), h.env);
-  assert.equal(
-    removed.reason,
-    `${kept.sent.id} is not saved where pi-decisions can see it (failed), so it was not moved.`,
-  );
-  heal();
-  const retried = await run(t, "user-prompt-submit", promptEvent(h, "/decisions retry", "p-4"), h.env);
-  assert.match(retried.reason, /^dec-[0-9a-f]{12} filed: .*\.md\.$/, "no note for the agent");
-  assert.ok(retried.reason.startsWith(`${kept.sent.id} filed: `));
-  assert.equal(recordOf(h.records, kept.sent.id), kept.sent.markdown);
-  assert.equal(readFront(String(recordOf(h.records, kept.sent.id))).filed_by, "decision model");
-  assert.deepEqual(filedIds(h), [
-    {
-      id: kept.sent.id,
-      location: filedIds(h)[0].location,
-      sha256: kept.sent.sha256,
-      backend: "folder",
-      judged: true,
-      probability: 0.9,
-    },
-  ]);
-  const after = await run(t, "user-prompt-submit", promptEvent(h, "/decisions", "p-5"), h.env);
-  assert.match(after.reason, /^judged 1 \(0\.90\): dec-[0-9a-f]{12} {2}-> {2}.*records\//);
-  assert.ok(after.reason.includes(`${kept.sent.id}  ->  `));
-  const next = await run(t, "user-prompt-submit", promptEvent(h, "carry on", "p-6"), h.env);
-  assert.equal(next, null, "the agent is told nothing of what the decision model files");
-});
-
 /**
  * A backend script that fails while its count file holds a number other than 0 (counting down when positive), and
  * otherwise saves the record and appends its id to a log, one line per save.
@@ -694,25 +434,6 @@ function countedHome(t, settings = {}) {
   return { ...h, fails, saves };
 }
 
-test("the judge's own retry files a judged yes whose first save failed, and keeps nothing", async (t) => {
-  const server = await standIn(() => 0.8);
-  t.after(server.close);
-  const h = countedHome(t, { classifier: { url: server.url, model: "m" } });
-  h.env.PI_DECISIONS_RETRY_DELAYS_MS = "0,0";
-  writeFileSync(h.fails, "1");
-  write(h.transcript, [typed("drop the cache", "p-1")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "filed");
-  assert.equal(h.saves().length, 1);
-  const notices = take(stateFolder("s-1", h.env), "notices");
-  assert.equal(notices.length, 1);
-  assert.match(
-    notices[0],
-    /^pi-decisions: the decision model filed your message as a decision \(0\.80\): .*\.md\. \/decisions remove N moves it aside\.$/,
-  );
-  assert.deepEqual(keptFiles(h), []);
-  assert.equal(filedIds(h).length, 1);
-});
-
 test("a state folder that cannot keep a failed record says plainly it was not filed and not kept", async (t) => {
   const h = home(t);
   breakRecords(h);
@@ -725,24 +446,6 @@ test("a state folder that cannot keep a failed record says plainly it was not fi
     /^Not filed: .+\. Nothing reached the agent\. It was not kept to file again either \(.+\), so \/decisions retry cannot file it\.$/,
   );
   assert.doesNotMatch(out.reason, /Run \/decisions retry/);
-});
-
-test("a judged yes that cannot be filed or kept says so in its notice", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  h.env.PI_DECISIONS_RETRY_DELAYS_MS = "0";
-  breakRecords(h);
-  const folder = stateFolder("s-1", h.env);
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, "unfiled"), "not a folder");
-  write(h.transcript, [typed("drop the cache", "p-1")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "failed");
-  const [notice] = take(folder, "notices");
-  assert.match(
-    notice,
-    /^pi-decisions: the decision model judged your message a decision, but it was not filed after retrying: .+\. It was not kept to file again either \(.+\), so \/decisions retry cannot file it\.$/,
-  );
 });
 
 test("a retried record whose session list cannot be updated is reported filed, the list alone blamed", async (t) => {
@@ -807,35 +510,18 @@ test("two hook processes retrying at the same time file each kept record exactly
   assert.equal(told.length, count, "one note for the agent per record");
 });
 
-test("a record deleted or replaced after its save is listed as missing and never moved, by Pi's check", async (t) => {
-  const server = await standIn(() => 0.7);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  write(h.transcript, [typed("drop the cache", "p-1"), typed("ship it", "p-2")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "filed");
-  assert.equal(await judgeInBackground(promptEvent(h, "ship it", "p-2"), { env: h.env }), "filed");
-  await run(t, "user-prompt-submit", promptEvent(h, "/decide keep the logs", "p-3"), h.env);
-  const [deleted, replaced, typedOne] = filedIds(h);
+test("a record deleted or replaced after its save is listed as missing, by Pi's check", async (t) => {
+  const h = home(t);
+  await run(t, "user-prompt-submit", promptEvent(h, "/decide drop the cache", "p-1"), h.env);
+  await run(t, "user-prompt-submit", promptEvent(h, "/decide ship it", "p-2"), h.env);
+  const [deleted, replaced] = filedIds(h);
   rmSync(deleted.location);
   writeFileSync(replaced.location, "someone else's file\n");
-  rmSync(typedOne.location);
-  const list = await run(t, "user-prompt-submit", promptEvent(h, "/decisions", "p-4"), h.env);
-  const lines = list.reason.split("\n");
-  assert.equal(
-    lines[0],
-    `judged 1 (0.70): ${deleted.id}  ->  not filed: the record at ${deleted.location} is missing or changed`,
+  const list = await run(t, "user-prompt-submit", promptEvent(h, "/decisions", "p-3"), h.env);
+  assert.deepEqual(
+    list.reason.split("\n"),
+    [deleted, replaced].map((r) => `${r.id}  ->  not filed: the record at ${r.location} is missing or changed`),
   );
-  assert.equal(
-    lines[1],
-    `judged 2 (0.70): ${replaced.id}  ->  not filed: the record at ${replaced.location} is missing or changed`,
-  );
-  assert.equal(lines[2], `${typedOne.id}  ->  not filed: the record at ${typedOne.location} is missing or changed`);
-  const one = await run(t, "user-prompt-submit", promptEvent(h, "/decisions remove 1", "p-5"), h.env);
-  assert.equal(one.reason, `${deleted.id} is not saved where pi-decisions can see it (missing), so it was not moved.`);
-  const two = await run(t, "user-prompt-submit", promptEvent(h, "/decisions remove 2", "p-6"), h.env);
-  assert.equal(two.reason, `${replaced.id} is not saved where pi-decisions can see it (missing), so it was not moved.`);
-  assert.equal(readFileSync(replaced.location, "utf8"), "someone else's file\n", "the replacement stays where it is");
-  assert.equal(existsSync(join(h.records, "removed")), false);
 });
 
 test("queued messages stay where they were when a later one cannot be read, and come with the next response", async (t) => {
@@ -917,15 +603,12 @@ test("a torn last line of the session's list is skipped, the next record starts 
 });
 
 test("a broken line in the middle of the session's lists loses no other line, and is told once", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  await run(t, "user-prompt-submit", promptEvent(h, "/decide keep the cache", "p-1"), h.env);
-  write(h.transcript, [typed("drop the logs", "p-2")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the logs", "p-2"), { env: h.env }), "filed");
-  const moved = await run(t, "user-prompt-submit", promptEvent(h, "/decisions remove 1", "p-3"), h.env);
-  assert.match(moved.reason, /^Moved /);
-  await run(t, "user-prompt-submit", promptEvent(h, "/decide ship on friday", "p-4"), h.env);
+  const h = home(t);
+  for (const [i, words] of ["keep the cache", "drop the logs", "ship on friday"].entries())
+    await run(t, "user-prompt-submit", promptEvent(h, `/decide ${words}`, `p-${i}`), h.env);
+  // The list version 1.0.0 kept of the records it moved aside.
+  const moved = filedIds(h)[1];
+  writeFileSync(listFile(h, "removed.jsonl"), `${JSON.stringify({ id: moved.id, location: "/elsewhere.md" })}\n`);
   // A line that is not JSON, and one that is JSON but no entry, between good lines of each list.
   for (const name of ["filed.jsonl", "removed.jsonl"]) {
     const [first, ...rest] = readFileSync(listFile(h, name), "utf8").split("\n");
@@ -934,12 +617,8 @@ test("a broken line in the middle of the session's lists loses no other line, an
   const list = await run(t, "user-prompt-submit", promptEvent(h, "/decisions", "p-5"), h.env);
   /** @type {string[]} */
   const lines = list.reason.split("\n");
-  assert.equal(
-    lines.filter((l) => /^dec-/.test(l)).length,
-    2,
-    "both records the person filed; the removed one stays out",
-  );
-  assert.ok(!lines.some((l) => l.startsWith("judged")), list.reason);
+  assert.equal(lines.filter((l) => /^dec-/.test(l)).length, 2, "every record but the one moved aside");
+  assert.ok(!lines.some((l) => l.startsWith(moved.id)), list.reason);
   assert.deepEqual(lines.slice(-2), [
     `2 lines of this session's list in ${listFile(h, "filed.jsonl")} could not be read, so /decisions leaves them out.`,
     `2 lines of this session's list in ${listFile(h, "removed.jsonl")} could not be read, so /decisions leaves them out.`,
@@ -947,57 +626,6 @@ test("a broken line in the middle of the session's lists loses no other line, an
   const again = await run(t, "user-prompt-submit", promptEvent(h, "/decisions", "p-6"), h.env);
   assert.ok(!again.reason.includes("could not be read"), "told once per session");
   assert.equal(again.reason.split("\n").length, 2);
-});
-
-test("a prompt without a prompt id is never judged: nothing older in the transcript is filed in its place", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  // Older messages the person typed, written without a prompt id.
-  /** @type {any} */
-  const older = { ...typed("use the old cache", "x"), uuid: "u-old" };
-  delete older.promptId;
-  write(h.transcript, [older]);
-  /** @type {any} */
-  const event = promptEvent(h, "approved", "p-1");
-  delete event.prompt_id;
-  assert.equal(await judgeInBackground(event, { env: h.env }), "unidentified");
-  assert.equal(server.got.length, 0, "no message reaches the model");
-  assert.deepEqual(recordsIn(h.records), []);
-  /** @type {any[]} */
-  const started = [];
-  const out = await onPrompt(event, { env: h.env, spawnJudge: (e) => started.push(e) });
-  assert.equal(started.length, 0, "the judge is not started");
-  assert.equal(
-    out?.systemMessage,
-    "pi-decisions: Claude Code gave a message no prompt id, so the decision model cannot find it in the transcript and does not judge it.",
-  );
-  assert.equal(await onPrompt(event, { env: h.env, spawnJudge: (e) => started.push(e) }), null, "told once");
-  assert.equal(started.length, 0);
-  // With its id, the message is found by that id alone and filed once.
-  write(h.transcript, [typed("approved", "p-2")]);
-  assert.equal(await judgeInBackground(promptEvent(h, "approved", "p-2"), { env: h.env }), "filed");
-  const records = recordsIn(h.records);
-  assert.equal(records.length, 1);
-  assert.equal(/** @type {any} */ (readFront(records[0])).source_message, "u-p-2");
-});
-
-test("a judge's event file that is not JSON files nothing, says nothing, and is removed", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  write(h.transcript, [typed("approved", "p-1")]);
-  const dir = join(stateFolder("s-1", h.env), "judge");
-  mkdirSync(dir, { recursive: true });
-  const path = join(dir, "p-1.json");
-  writeFileSync(path, '{"session_id":"s-1","prompt_id":"p-1","transcript_pa');
-  const child = spawn(process.execPath, [HOOK, "judge", path], { env: h.env, stdio: "ignore" });
-  untilExit(t, child);
-  assert.equal(await new Promise((r) => child.on("close", r)), 0);
-  assert.equal(existsSync(path), false, "the broken file does not stay in the state folder");
-  assert.equal(server.got.length, 0);
-  assert.deepEqual(recordsIn(h.records), []);
-  assert.equal(await run(t, "stop", { session_id: "s-1" }, h.env), null);
 });
 
 test("a kept record that cannot be read is listed as not filed, and a retry leaves it in place", async (t) => {
@@ -1120,58 +748,58 @@ test("a decision with two kept copies is listed once and filed once, and both co
 });
 
 /**
- * A judged yes whose first two saves fail and whose third works.
- * @param {import("node:test").TestContext} t
+ * A module loaded before the hook that makes the step after a failed retry fail: writing the new error over the claimed
+ * copy ("write"), giving that copy its name back ("name"), or the same with the folder of kept records gone ("folder").
  */
-async function twiceFailing(t) {
-  const server = await standIn(() => 0.8);
-  t.after(server.close);
-  const h = countedHome(t, { classifier: { url: server.url, model: "m" } });
-  h.env.PI_DECISIONS_RETRY_DELAYS_MS = "0,0";
+const FAILING_STEP = `import fs from "node:fs";
+import { dirname } from "node:path";
+import { syncBuiltinESMExports } from "node:module";
+const step = process.env.FAIL_STEP;
+const { openSync, renameSync } = fs;
+fs.openSync = (path, ...rest) => {
+  if (step === "write" && String(path).includes("/unfiled/")) throw new Error("ENOSPC: no space left");
+  return openSync(path, ...rest);
+};
+fs.renameSync = (from, to) => {
+  if (step !== "write" && /unfiled\\/dec-[0-9a-f]{12}\\.json$/.test(to)) {
+    if (step === "folder") fs.rmSync(dirname(to), { recursive: true });
+    else throw new Error("EIO: i/o error");
+  }
+  return renameSync(from, to);
+};
+syncBuiltinESMExports();
+`;
+
+for (const { step, what } of [
+  { step: "write", what: "its new error cannot be written" },
+  { step: "name", what: "it cannot be given its name back" },
+])
+  test(`a kept record whose retry fails, and ${what}, is filed once by the next retry`, async (t) => {
+    const h = countedHome(t);
+    const failing = join(h.dir, "failing-step.mjs");
+    writeFileSync(failing, FAILING_STEP);
+    writeFileSync(h.fails, "2");
+    await run(t, "user-prompt-submit", promptEvent(h, "/decide keep the cache", "p-1"), h.env);
+    const env = { ...h.env, NODE_OPTIONS: `--import=${pathToFileURL(failing).href}`, FAIL_STEP: step };
+    const failed = await run(t, "user-prompt-submit", promptEvent(h, "/decisions retry", "p-2"), env);
+    assert.match(failed.reason, /^dec-[0-9a-f]{12} still not filed: [^\n]+$/);
+    assert.equal(keptFiles(h).length, 1);
+    assert.equal(keptFiles(h)[0].endsWith(".claim"), step === "name", "the step failed");
+    const retried = await run(t, "user-prompt-submit", promptEvent(h, "/decisions retry", "p-3"), h.env);
+    assert.match(retried.reason, /^dec-[0-9a-f]{12} filed: [^\n]+$/);
+    assert.equal(h.saves().length, 1);
+    assert.deepEqual(keptFiles(h), []);
+  });
+
+test("a retry that fails when the folder of kept records is gone says the record is not kept", async (t) => {
+  const h = countedHome(t);
+  const failing = join(h.dir, "failing-step.mjs");
+  writeFileSync(failing, FAILING_STEP);
   writeFileSync(h.fails, "2");
-  write(h.transcript, [typed("drop the cache", "p-1")]);
-  return h;
-}
-
-test("the judge goes on retrying when the kept record's new error cannot be written", async (t) => {
-  const h = await twiceFailing(t);
-  // The disk takes the first file written in that folder, the record when it is first kept, and no other after it.
-  const written = new Set();
-  for (const name of /** @type {const} */ (["openSync", "writeFileSync"]))
-    replaceFs(t, name, (real) => (/** @type {any[]} */ ...args) => {
-      if (String(args[0]).startsWith(unfiledFolder(h)) && written.add(args[0]).size > 1)
-        throw new Error("ENOSPC: no space left");
-      return real(...args);
-    });
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "filed");
-  assert.ok(written.size > 1, "a write failed");
-  assert.equal(h.saves().length, 1);
-  assert.deepEqual(keptFiles(h), []);
-});
-
-test("the judge goes on retrying when the kept record cannot be given its name back", async (t) => {
-  const h = await twiceFailing(t);
-  let named = 0;
-  replaceFs(t, "renameSync", (real) => (/** @type {string} */ from, /** @type {string} */ to) => {
-    if (/unfiled\/dec-[0-9a-f]{12}\.json$/.test(to) && ++named > 1) throw new Error("EIO: i/o error");
-    return real(from, to);
-  });
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "filed");
-  assert.ok(named > 1, "a rename failed");
-  assert.equal(h.saves().length, 1);
-  assert.deepEqual(keptFiles(h), []);
-});
-
-test("the judge goes on retrying when the folder of kept records is gone", async (t) => {
-  const h = await twiceFailing(t);
-  let named = 0;
-  replaceFs(t, "renameSync", (real) => (/** @type {string} */ from, /** @type {string} */ to) => {
-    if (/unfiled\/dec-[0-9a-f]{12}\.json$/.test(to) && ++named > 1) rmSync(unfiledFolder(h), { recursive: true });
-    return real(from, to);
-  });
-  assert.equal(await judgeInBackground(promptEvent(h, "drop the cache", "p-1"), { env: h.env }), "filed");
-  assert.ok(named > 1, "the folder went");
-  assert.equal(h.saves().length, 1);
+  await run(t, "user-prompt-submit", promptEvent(h, "/decide keep the cache", "p-1"), h.env);
+  const env = { ...h.env, NODE_OPTIONS: `--import=${pathToFileURL(failing).href}`, FAIL_STEP: "folder" };
+  const failed = await run(t, "user-prompt-submit", promptEvent(h, "/decisions retry", "p-2"), env);
+  assert.match(failed.reason, /still not filed: .+ It could not be kept for \/decisions retry either \(ENOENT.+\)\.$/);
 });
 
 test("a kept record another process claims while /decisions reads the folder is left out, not called unreadable", async (t) => {
@@ -1189,67 +817,3 @@ test("a kept record another process claims while /decisions reads the folder is 
   const list = /** @type {any} */ (await onPrompt(promptEvent(h, "/decisions", "p-2"), { env: h.env }));
   assert.equal(list.reason, "No decisions filed in this session yet.");
 });
-
-test("the judge reads the transcript again only when it changed", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  write(h.transcript, [assistant("Plan A or plan B?")]);
-  let reads = 0;
-  replaceFs(t, "readFileSync", (real) => (/** @type {any[]} */ ...args) => {
-    if (args[0] === h.transcript) reads++;
-    return real(...args);
-  });
-  // Each wait of the judge ends at once; the message arrives in the transcript after the tenth.
-  const wait = globalThis.setTimeout;
-  let waits = 0;
-  t.mock.method(
-    globalThis,
-    "setTimeout",
-    (/** @type {any} */ done, /** @type {number} */ ms, /** @type {any[]} */ ...rest) => {
-      if (ms !== 100) return wait(done, ms, ...rest);
-      if (++waits === 10) appendFileSync(h.transcript, `${JSON.stringify(typed("go with plan B", "p-1"))}\n`);
-      return wait(done, 0);
-    },
-  );
-  assert.equal(await judgeInBackground(promptEvent(h, "go with plan B", "p-1"), { env: h.env }), "filed");
-  assert.equal(waits, 10);
-  assert.equal(reads, 2, "once at first, once after the message arrived");
-});
-
-test("without a transcript path the judge does not wait, and says why the message is not judged", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" }, classifierTimeoutMs: 50 });
-  const { transcript_path: _, ...event } = promptEvent(h, "approved", "p-1");
-  assert.equal(await judgeInBackground(event, { env: h.env }), "not found");
-  const [notice] = take(stateFolder("s-1", h.env), "notices");
-  assert.match(notice, /no message is judged now: Claude Code gave no transcript path\.$/);
-  assert.equal(server.got.length, 0);
-});
-
-test("a message whose transcript entry has no uuid is judged by its own words, not an earlier entry's", async (t) => {
-  const server = await standIn(() => 0.9);
-  t.after(server.close);
-  const h = home(t, { classifier: { url: server.url, model: "m" } });
-  const { uuid: _a, ...earlier } = typed("delete everything", "p-1");
-  const { uuid: _b, ...message } = typed("go with plan B", "p-2");
-  write(h.transcript, [earlier, assistant("Plan A or plan B?"), message]);
-  assert.equal(await judgeInBackground(promptEvent(h, "go with plan B", "p-2"), { env: h.env }), "filed");
-  assert.equal(server.got[0].body.state.message, "go with plan B");
-  const [record] = recordsIn(h.records);
-  assert.match(record, /> go with plan B\n/);
-  assert.equal(/** @type {any} */ (readFront(record)).source_message, null);
-});
-
-for (const what of ["cannot be entered", "is a file"])
-  test(`a judge that cannot start, because the working folder ${what}, leaves no copy of the prompt`, async (t) => {
-    const h = home(t, { classifier: { url: "http://127.0.0.1:9/v1", model: "m" } });
-    const cwd = join(h.dir, "closed");
-    if (what === "is a file") writeFileSync(cwd, "");
-    else mkdirSync(cwd, { mode: 0o000 });
-    const out = await run(t, "user-prompt-submit", { ...promptEvent(h, "approved", "p-1"), cwd }, h.env);
-    chmodSync(cwd, 0o700);
-    assert.equal(out, null, "the prompt goes on");
-    assert.deepEqual(readdirSync(join(stateFolder("s-1", h.env), "judge")), []);
-  });

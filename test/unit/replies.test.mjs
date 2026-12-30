@@ -28,7 +28,7 @@ const PHRASES = [
   "Run /decisions retry to file again",
   "  ->  ",
   "could not be read, so /decisions leaves",
-  "gave a message no prompt id",
+  "no longer judged",
 ];
 
 test("every shared sentence is in lib/replies.mjs, and the ends hold no copy of one", () => {
