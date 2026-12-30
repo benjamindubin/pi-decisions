@@ -147,5 +147,7 @@ test("a notice version 1.0.0 left waiting is shown as an earlier one, without th
   );
   const shown = (await submit(t, h, "carry on")).systemMessage;
   assert.ok(shown.includes(`Earlier notice from pi-decisions 1.0.0: ${filed} Check /decisions`), shown);
-  assert.doesNotMatch(shown, /remove N|Run \/decisions retry to file again/);
+  assert.doesNotMatch(shown, /remove N/);
+  // Its other notice is about a record still kept, which this command saves.
+  assert.match(shown, /it was not filed after retrying: .* Run \/decisions retry to file again\./);
 });
