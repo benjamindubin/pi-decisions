@@ -122,12 +122,7 @@
     {
       "name": "Claude Code",
       "origin": "third-party",
-      "use": "optional: runs lib/claude-hook.mjs for /decide, /answer, /decisions and the decision model when setup adds its hooks"
-    },
-    {
-      "name": "a System One decision model",
-      "origin": "third-party",
-      "use": "optional: a Pi classifier model or a System One endpoint that judges typed messages; off by default"
+      "use": "optional: runs lib/claude-hook.mjs for /decide, /answer and /decisions when setup adds its hooks"
     }
   ],
   "commands": [
@@ -193,12 +188,7 @@
       "default": "yes when asked in a terminal; Claude Code is left alone without a terminal"
     }
   ],
-  "secrets": [
-    {
-      "name": "PI_DECISIONS_CLASSIFIER_TOKEN",
-      "use": "optional: the token a decision model endpoint requires, sent as the x-classifier-token header; or classifierToken in secrets.json beside the settings file"
-    }
-  ],
+  "secrets": [],
   "owner_steps": [],
   "hooks": [
     {
@@ -211,15 +201,15 @@
     },
     {
       "event": "Pi input",
-      "command": "extensions/decisions.ts (puts a typed message to the decision model)"
+      "command": "extensions/decisions.ts (a message typed during a compaction goes before the answers it holds)"
     },
     {
       "event": "Pi session_start",
-      "command": "extensions/decisions.ts (judges messages a stopped instance left pending)"
+      "command": "extensions/decisions.ts (files again the answers not yet saved and brings back open questions)"
     },
     {
       "event": "Pi session_shutdown",
-      "command": "extensions/decisions.ts (a quit waits up to quitWaitMs for judgments)"
+      "command": "extensions/decisions.ts (a quit waits up to quitWaitMs for saves)"
     }
   ],
   "jobs": []
