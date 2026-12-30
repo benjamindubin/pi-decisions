@@ -1,0 +1,21 @@
+#!/bin/sh
+# Install pi-decisions. See script/setup.mjs for the options (--check, --reconfigure, --answers FILE,
+# --uninstall [--keep-settings]).
+set -e
+# An empty or relative entry of PATH means the current folder, which may hold a stranger's files. Keep only the absolute
+# entries, before the first program starts.
+folders=
+rest=${PATH-/usr/bin:/bin}:
+while [ -n "$rest" ]; do
+  case $rest in /*) folders=${folders:+$folders:}${rest%%:*} ;; esac
+  rest=${rest#*:}
+done
+export PATH="${folders:-/usr/bin:/bin}"
+# A relative --answers file or folder answer means a place under the folder setup was run from.
+export PI_DECISIONS_SETUP_FROM="$PWD"
+cd "$(dirname "$0")/.."
+command -v node >/dev/null 2>&1 || {
+  echo "stop: Node 22.19 or later is needed: https://nodejs.org" >&2
+  exit 1
+}
+exec node script/setup.mjs "$@"

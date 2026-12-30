@@ -1,0 +1,1 @@
+pi-decisions runs {command} in a Claude Code hook that blocks the prompt before this text is sent. This text was sent, so that hook did not run and nothing was filed. Running script/setup --check in the pi-decisions folder shows what is missing.

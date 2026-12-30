@@ -1,0 +1,123 @@
+#!/bin/sh
+# Run the static checks and credential-free tests.
+# --installed adds real Pi and Claude Code tests. --only selects a group or test file.
+set -eu
+
+repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$repo_root"
+
+# script/test sets the run root and the paths the pool removes. Refuse them from the
+# caller, so no argument can make the pool delete a folder this script did not create.
+for arg in "$@"; do
+  case "$arg" in
+    --own | --own=* | --run-root | --run-root=*)
+      printf '%s: %s is set by script/test and cannot be passed to it\n' "$0" "${arg%%=*}" >&2
+      exit 2
+      ;;
+  esac
+done
+
+# Detect inherited SIGHUP ignore (for example under nohup) before setting setup traps.
+if (
+  exec >/dev/null 2>&1
+  sh -c 'kill -HUP $$'
+  s=$?; exit "$s"
+); then
+  export TEST_POOL_HUP_IGNORED=1
+fi
+
+run_root=$(mktemp -d "${TMPDIR:-/tmp}/test-run.XXXXXX")
+setup_pids=""
+
+cleanup_setup() {
+  for pid in $setup_pids; do
+    kill -TERM "$pid" 2>/dev/null || true
+  done
+  for pid in $setup_pids; do
+    wait "$pid" 2>/dev/null || true
+  done
+  rm -rf "$run_root"
+}
+
+on_setup_stop() {
+  code=$1
+  trap - INT TERM HUP EXIT
+  cleanup_setup
+  exit "$code"
+}
+
+# A setup step that fails under set -e exits through this trap, so the run folder goes too.
+trap cleanup_setup EXIT
+trap 'on_setup_stop 130' INT
+trap 'on_setup_stop 143' TERM
+if [ "${TEST_POOL_HUP_IGNORED:-}" != "1" ]; then
+  trap 'on_setup_stop 129' HUP
+fi
+
+mkdir "$run_root/cache"
+run=$run_root
+# shellcheck source=script/test-env
+. script/test-env
+export PI_DECISIONS_TEST_CACHE="$run/cache"
+export PI_DECISIONS_TEST_JOBS="$run/jobs"
+export UV_CACHE_DIR="${UV_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/pi-decisions/test-uv}"
+
+# Keep a Git hook's repository settings out of the throwaway repositories the tests create.
+for variable in $(git rev-parse --local-env-vars 2>/dev/null); do unset "$variable"; done
+if ! { [ -d node_modules/typescript ] && [ -d node_modules/@biomejs/biome ] && [ -d node_modules/@types/node ] && [ -d node_modules/publint ]; }; then
+  TMPDIR="$run/cache" npm ci --ignore-scripts --no-audit --no-fund --silent &
+  setup_pids=$!
+  wait "$setup_pids"
+  setup_pids=""
+fi
+
+# Assert on malformed panel rows. Tests still flush records and setup files to disk.
+export PI_DECISIONS_STRICT_ROWS=1
+# With only Pi missing, the installed run still has the Claude Code test, which does not need it.
+claude_test=test/integration/claude-code.test.mjs
+claude_only="" claude_named="" only_named=""
+for arg in "$@"; do
+  [ "$arg" != --only ] || only_named=1
+  [ "$arg" != "$claude_test" ] || claude_named=1
+done
+for arg in "$@"; do
+  shift
+  case "$arg" in
+    --installed)
+      missing=""
+      for program in pi python3 git uv; do
+        command -v "$program" >/dev/null 2>&1 || missing="$missing $program"
+      done
+      if [ -n "$missing" ]; then
+        [ "$missing" != " pi" ] || claude_only=1
+        echo "skipped: the installed-program tests need$missing:"
+        for file in test/integration/*.test.mjs; do
+          [ -z "$claude_only" ] || [ "$file" != "$claude_test" ] || continue
+          echo "  skipped: $(basename "$file")"
+          sed -n "s/^test(\"\\(.*\\)\", .*/    \\1/p" "$file"
+        done
+      fi
+      if [ -z "$missing" ] || { [ -n "$claude_only" ] && [ -n "$claude_named" ]; }; then
+        # Only the installed package discovery helper reads the original agent location.
+        export PI_DECISIONS_TEST_AGENT="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+        set -- "$@" "$arg"
+      fi
+      ;;
+    *) set -- "$@" "$arg" ;;
+  esac
+done
+
+if [ -n "$claude_only" ] && [ -z "$only_named" ]; then
+  set -- "$@" --installed --only check --only unit --only "$claude_test"
+fi
+
+# Verify the pool interpreter exists before exec (bash 3.2 with an EXIT trap turns a
+# failed exec into exit 0).
+if ! command -v node >/dev/null 2>&1; then
+  printf '%s: interpreter not found: node\n' "$0" >&2
+  exit 127
+fi
+
+# Forward --only and --results-fd unchanged. Clear setup traps immediately before exec.
+trap - INT TERM HUP EXIT
+exec node "$repo_root/script/test-pool.mjs" --run-root "$run_root" --own "$run_root" "$@"

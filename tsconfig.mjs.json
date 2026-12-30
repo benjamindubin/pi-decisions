@@ -1,0 +1,10 @@
+{
+  // The JavaScript modules, setup, and tests, type-checked from their JSDoc with every strict check, noImplicitAny
+  // included: each parameter has a declared type.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "checkJs": true },
+  "include": ["lib/**/*.mjs", "lib/**/*.d.mts", "script/**/*.mjs", "bin/**/*.mjs", "test/**/*.mjs"],
+  // The shared marks and card colors files are copies that are never edited; the .d.mts files beside them give their types.
+  // The standard test pool is checked in its source repository and copied byte for byte.
+  "exclude": ["lib/vendor/provider-marks.mjs", "lib/vendor/card-colors.mjs", "script/test-pool.mjs"]
+}

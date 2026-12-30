@@ -1,0 +1,71 @@
+#!/bin/sh
+# Static checks, run first by script/test, stopping at the first problem:
+#   format and lint   Biome for the JavaScript and TypeScript; shfmt and ShellCheck for the shell scripts;
+#                     Ruff for the Python files
+#   types             TypeScript, strict, against Pi's types from the pinned dev dependency; mypy, strict, for
+#                     the Python files
+#   documentation     compare the README command table and settings defaults with their code tables
+#   security          Semgrep for the code, Bandit for the Python files, gitleaks for secrets in the
+#                     working tree, and osv-scanner for known vulnerabilities in dependencies
+# Biome and TypeScript are pinned dev dependencies; Ruff, mypy and Bandit run pinned through uv. A missing
+# system checker (shfmt, shellcheck, uv, gitleaks, semgrep, osv-scanner) is reported as skipped, never passed
+# over silently; with CHECK_REQUIRE_ALL=1, as in CI, it fails.
+set -e
+cd "$(dirname "$0")/.."
+
+# Succeeds when the checker is installed; otherwise reports it as skipped, or fails under CHECK_REQUIRE_ALL=1.
+have() {
+  command -v "$1" >/dev/null 2>&1 && return 0
+  if [ "${CHECK_REQUIRE_ALL:-}" = 1 ]; then
+    echo "check: $1 is not installed, and CHECK_REQUIRE_ALL=1 requires every checker" >&2
+    exit 1
+  fi
+  echo "check: skipped: $1 not installed"
+  return 1
+}
+
+shell_scripts="script/setup script/test script/test-env script/check script/scan-code script/test-workers"
+python_files="test/helpers/pty-screen.py"
+
+echo "check: format and lint"
+node_modules/.bin/biome ci --error-on-warnings
+
+# shellcheck disable=SC2086 # the list of scripts is split on purpose
+if have shfmt; then shfmt -d -i 2 -ci $shell_scripts; fi
+# shellcheck disable=SC2086
+if have shellcheck; then shellcheck $shell_scripts; fi
+if have uv; then
+  # shellcheck disable=SC2086 # the list splits into file names on purpose
+  uvx ruff@0.17.2 format --check --quiet $python_files
+  # shellcheck disable=SC2086
+  uvx ruff@0.17.2 check --quiet $python_files
+fi
+
+echo "check: types"
+# Pi's types come from the exact version in the development dependencies.
+node_modules/.bin/tsc -p tsconfig.json
+node_modules/.bin/tsc -p tsconfig.mjs.json
+# shellcheck disable=SC2086
+if have uv; then uvx --from mypy==2.4.0 mypy --strict --no-error-summary $python_files; fi
+
+echo "check: secrets"
+if have gitleaks; then gitleaks dir . --no-banner --redact --log-level warn; fi
+
+echo "check: code security"
+script/scan-code
+# shellcheck disable=SC2086
+if have uv; then uvx bandit@1.9.4 --quiet $python_files; fi
+
+echo "check: dependency vulnerabilities"
+if have osv-scanner; then
+  if ! report="$(osv-scanner scan source --lockfile package-lock.json 2>&1)"; then
+    echo "$report" >&2
+    exit 1
+  fi
+fi
+
+echo "check: npm package"
+node script/check-package.mjs
+
+echo "check: documentation tables"
+node --test --test-timeout=300000 test/unit/commands-documented.test.mjs

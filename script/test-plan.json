@@ -1,0 +1,35 @@
+{
+  "schema": "test-plan.v1",
+  "inputs": { "programs": ["pi"] },
+  "jobs": [
+    {
+      "name": "check",
+      "command": [
+        "sh",
+        "-c",
+        "TMPDIR=\"$PI_DECISIONS_TEST_CACHE\" exec script/check"
+      ],
+      "checker": true,
+      "cost": 30
+    },
+    {
+      "name": "installed",
+      "node-test": "test/integration/*.test.mjs",
+      "installed": true,
+      "cost": 10
+    },
+    {
+      "name": "unit",
+      "node-test": "test/unit/*.test.mjs"
+    },
+    {
+      "name": "leftovers",
+      "command": [
+        "node",
+        "script/leftovers.mjs",
+        "--jobs"
+      ],
+      "finally": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+#!/usr/bin/env /bin/sh
+":" /* biome-ignore format: the shell reads this line too
+# The shell runs the lines up to exec. Node reads them as a comment and runs the lines after it.
+# The first line gives env a full path, so env looks nothing up. The npm package check accepts only a line with env.
+# An empty or relative entry of PATH means the current folder, which may hold a stranger's files. Keep only the absolute
+# entries, before the first program starts.
+folders=
+rest=${PATH-/usr/bin:/bin}:
+while [ -n "$rest" ]; do
+  case $rest in /*) folders=${folders:+$folders:}${rest%%:*} ;; esac
+  rest=${rest#*:}
+done
+export PATH="${folders:-/usr/bin:/bin}"
+exec node "$0" "$@"
+*/;
+import { main } from "../lib/cli.mjs";
+
+const code = await main();
+// Ends once a pipe has taken all output, and does not wait for a program that a backend script left running.
+process.stdout.write("", () => process.stderr.write("", () => process.exit(code)));

@@ -1,0 +1,76 @@
+{
+  "name": "pi-decisions",
+  "version": "1.0.0",
+  "description": "Asks you one question at a time in Pi and files exactly what you picked or typed as a decision record.",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "decisions",
+    "questions"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "bin": {
+    "pi-decisions": "bin/pi-decisions"
+  },
+  "scripts": {
+    "test": "script/test"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "@earendil-works/pi-tui": {
+      "optional": true
+    },
+    "typebox": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.3",
+    "@earendil-works/pi-coding-agent": "1.5.0",
+    "@earendil-works/pi-tui": "1.5.0",
+    "@types/node": "22.20.5",
+    "publint": "0.3.25",
+    "typebox": "1.3.27",
+    "typescript": "7.0.2"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.0",
+    "minimatch": "^11.0.8",
+    "ws": "^8.23.0",
+    "semver": "^7.8.6"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/decisions.ts"
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/benjamindubin/pi-decisions.git"
+  },
+  "files": [
+    "bin",
+    "docs",
+    "extensions",
+    "lib",
+    "messages.json",
+    "prompts",
+    "script/setup",
+    "script/setup.mjs",
+    "repo.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ]
+}

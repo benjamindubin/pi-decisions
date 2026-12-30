@@ -1,0 +1,226 @@
+{
+  "schema": "badaios.repo.v1",
+  "name": "pi-decisions",
+  "description": "Asks you one question at a time in Pi and files exactly what you picked or typed as a decision record.",
+  "version": "1.0.0",
+  "license": "MIT",
+  "visibility": "public",
+  "badaios_settings": "none",
+  "needs": [
+    {
+      "name": "@earendil-works/pi-coding-agent",
+      "min": "1.5.0",
+      "origin": "third-party",
+      "use": "the Pi platform that loads the extension; optional for the pi-decisions command"
+    },
+    {
+      "name": "@earendil-works/pi-tui",
+      "min": "1.5.0",
+      "origin": "third-party",
+      "use": "Pi's terminal library, which Pi provides: key matching, theme colors and terminal-cell widths for the panel and cards"
+    },
+    {
+      "name": "shared provider marks (lib/vendor/provider-marks.mjs)",
+      "origin": "owner",
+      "use": "the company names for an interpretation's \"Written by\" line, vendored unchanged from the theme package; lib/vendor/provider-marks.json records its version and SHA-256, which test/unit/provider-marks.test.mjs checks"
+    },
+    {
+      "name": "shared card colors (lib/vendor/card-colors.mjs)",
+      "origin": "owner",
+      "use": "the rule that colors the DECISION label and everything else drawn in the package's color, labelColor, vendored unchanged from the theme package; lib/vendor/card-colors.json records its version and SHA-256, which test/unit/card-colors.test.mjs checks"
+    },
+    {
+      "name": "typebox",
+      "min": "1.3.27",
+      "origin": "third-party",
+      "use": "the schemas of the tools' parameters, which Pi provides"
+    },
+    {
+      "name": "node",
+      "min": "22.19",
+      "origin": "third-party",
+      "use": "runs script/setup, the pi-decisions command and the Claude Code hook; Pi 1.5 needs it"
+    },
+    {
+      "name": "python3",
+      "min": "3.9",
+      "origin": "third-party",
+      "use": "tests only: runs Pi in a pseudo-terminal"
+    },
+    {
+      "name": "git",
+      "min": "2.23",
+      "origin": "third-party",
+      "use": "asks whether git ignores or tracks a saved record; tests: lists the tracked files for the private-word check"
+    },
+    {
+      "name": "typescript",
+      "min": "7.0.2",
+      "origin": "third-party",
+      "use": "tests only: type-checks the code against Pi's types (script/check)"
+    },
+    {
+      "name": "@types/node",
+      "min": "22.20.5",
+      "origin": "third-party",
+      "use": "tests only: Node's types for the type check"
+    },
+    {
+      "name": "@biomejs/biome",
+      "min": "2.6.3",
+      "origin": "third-party",
+      "use": "tests only: checks format and lint (script/check)"
+    },
+    {
+      "name": "publint",
+      "min": "0.3.25",
+      "origin": "third-party",
+      "use": "tests only: lints the npm package (script/check-package.mjs, run by script/check)"
+    },
+    {
+      "name": "shfmt",
+      "min": "3.14.1",
+      "origin": "third-party",
+      "use": "tests only: checks the shell scripts' format (script/check). Skipped with a note when missing"
+    },
+    {
+      "name": "shellcheck",
+      "min": "0.11.0",
+      "origin": "third-party",
+      "use": "tests only: checks the shell scripts (script/check). Skipped with a note when missing"
+    },
+    {
+      "name": "gitleaks",
+      "min": "8.30.1",
+      "origin": "third-party",
+      "use": "tests only: scans the working tree for secrets (script/check). Skipped with a note when missing"
+    },
+    {
+      "name": "semgrep",
+      "min": "1.184.0",
+      "origin": "third-party",
+      "use": "tests only: scans the code for security problems with rule packs it downloads (script/check). Skipped with a note when missing or offline"
+    },
+    {
+      "name": "curl",
+      "min": "7.10",
+      "origin": "third-party",
+      "use": "tests only: downloads Semgrep's rule packs (script/scan-code)"
+    },
+    {
+      "name": "osv-scanner",
+      "min": "2.7.0",
+      "origin": "third-party",
+      "use": "tests only: checks dependencies for known vulnerabilities (script/check). Skipped with a note when missing"
+    },
+    {
+      "name": "uv",
+      "min": "0.13.7",
+      "origin": "third-party",
+      "use": "tests only: runs Ruff, mypy and Bandit on the test helper (script/check), and runs the terminal tests' screen helper with pyte (script/test --installed). Skipped with a note when missing"
+    },
+    {
+      "name": "Claude Code",
+      "origin": "third-party",
+      "use": "optional: runs lib/claude-hook.mjs for /decide, /answer, /decisions and the decision model when setup adds its hooks"
+    },
+    {
+      "name": "a System One decision model",
+      "origin": "third-party",
+      "use": "optional: a Pi classifier model or a System One endpoint that judges typed messages; off by default"
+    }
+  ],
+  "commands": [
+    {
+      "name": "pi-decisions",
+      "does": "file-transcript: files a decision the person typed in a Claude Code session, from its transcript; close: closes a form settled elsewhere without opening its session; --version: prints the version",
+      "subcommands": [
+        {
+          "name": "file-transcript",
+          "does": "File a message you typed in a Claude Code session, read from its transcript.",
+          "options": ["--message", "--project", "--title", "--transcript", "--vault", "--work"]
+        },
+        {
+          "name": "close",
+          "does": "Close a form once all its open questions are settled elsewhere, in every saved Pi session on this computer.",
+          "options": ["--form", "--reference"]
+        },
+        { "name": "--version", "does": "Print the version of pi-decisions." }
+      ]
+    }
+  ],
+  "pi_tools": [
+    {
+      "name": "decision_ask",
+      "does": "Ask the person at the keyboard one to four questions that need their decision and file each answer as a decision record"
+    },
+    {
+      "name": "decision_close",
+      "does": "Close an open decision form after all unanswered questions were settled elsewhere"
+    },
+    {
+      "name": "decision_interpret",
+      "does": "Add an agent interpretation section to a decision filed in this session"
+    }
+  ],
+  "slash_commands": [
+    {
+      "name": "/question",
+      "does": "Bring back the last question's panel, with its options, to answer it there"
+    },
+    {
+      "name": "/answer",
+      "does": "Answer the last question in your own words and file it as a decision record"
+    },
+    {
+      "name": "/decide",
+      "does": "File your words as a decision that answers no question and tell the agent"
+    },
+    {
+      "name": "/decisions",
+      "does": "List this session's decisions and open questions, or retry or remove records"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "backend",
+      "question": "Where should decision records be saved?",
+      "default": "a decisions folder inside the working folder"
+    },
+    {
+      "name": "claudeCode",
+      "question": "Should Claude Code get /decide, /answer and /decisions too? (changes Claude Code's user settings file)",
+      "default": "yes when asked in a terminal; Claude Code is left alone without a terminal"
+    }
+  ],
+  "secrets": [
+    {
+      "name": "PI_DECISIONS_CLASSIFIER_TOKEN",
+      "use": "optional: the token a decision model endpoint requires, sent as the x-classifier-token header; or classifierToken in secrets.json beside the settings file"
+    }
+  ],
+  "owner_steps": [],
+  "hooks": [
+    {
+      "event": "Claude Code UserPromptSubmit",
+      "command": "lib/claude-hook.mjs user-prompt-submit"
+    },
+    {
+      "event": "Claude Code Stop",
+      "command": "lib/claude-hook.mjs stop"
+    },
+    {
+      "event": "Pi input",
+      "command": "extensions/decisions.ts (puts a typed message to the decision model)"
+    },
+    {
+      "event": "Pi session_start",
+      "command": "extensions/decisions.ts (judges messages a stopped instance left pending)"
+    },
+    {
+      "event": "Pi session_shutdown",
+      "command": "extensions/decisions.ts (a quit waits up to quitWaitMs for judgments)"
+    }
+  ],
+  "jobs": []
+}

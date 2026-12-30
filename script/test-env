@@ -1,0 +1,8 @@
+# shellcheck shell=sh
+# Sourced by script/test after it sets `run` to the run folder: where Node and Pi keep their caches during the run. Each
+# gets a place in the run's cache folder, and Pi's extension loader (jiti) keeps no file cache, so nothing they write
+# lands in the tests' temporary folder or outside the run folder. Helpers that start Pi pass these on, as they pass the
+# whole environment.
+: "${run:?script/test sets run to the run folder before it sources this file}"
+export NODE_COMPILE_CACHE="$run/cache/node-compile-cache"
+export JITI_FS_CACHE=false
