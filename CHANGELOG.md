@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.0] - 2026-12-30
 
 ### Removed
 
@@ -15,9 +15,9 @@ Records the decision model filed stay where they are and can be read as before. 
 ### Changed
 
 - A `quitWaitMs` setting that cannot be used is reported on its own, and the default applies.
-- Keep `decision_ask` visible to the model when a tool finder hides callable tools.
-- Tell the agent to pass the project name when a question belongs to a project it is working on.
-- Pass the original Pi session ID to script backends, including on retries. Leave it unset when there is no known Pi session.
+- `decision_ask` stays visible to the agent when another package hides the tools it can call through a finder.
+- The agent is told to name the project when a question belongs to a project it is working on.
+- A script that saves records gets the ID of the Pi session that made the decision in `PI_SESSION_ID`, also on a retry. For any other decision the variable is unset.
 
 ## [1.0.0] - 2026-12-30
 

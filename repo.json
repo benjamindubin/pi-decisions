@@ -2,7 +2,7 @@
   "schema": "badaios.repo.v1",
   "name": "pi-decisions",
   "description": "Asks you one question at a time in Pi and files exactly what you picked or typed as a decision record.",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "license": "MIT",
   "visibility": "public",
   "badaios_settings": "none",

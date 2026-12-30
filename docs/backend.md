@@ -42,4 +42,4 @@ In each case, `PATH` keeps only its absolute entries. A program named without a 
 2. Run `script/setup --reconfigure` in the pi-decisions folder, choose the script, and give it the full path of `project-file-decision`. `command -v project-file-decision` prints it.
 3. Run `/reload` in Pi.
 
-A decision goes into the project its question names. When the question names none, agent-projects takes the project whose folder you work in, or the one you mapped that folder to. When it finds no such project, the decision waits in its inbox, and `project unassigned list` shows it. The settings of agent-projects say where the project folders are.
+A decision goes into the project its question names. When the question names none, agent-projects 1.1.0 or later takes the project the Pi session opened with `project open`. Otherwise it takes the project whose folder you work in, or the one you mapped that folder to. When it finds no such project, the decision waits in its inbox, and `project unassigned list` shows it. The settings of agent-projects say where the project folders are.

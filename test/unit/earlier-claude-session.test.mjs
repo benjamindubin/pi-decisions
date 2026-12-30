@@ -112,7 +112,8 @@ test("/decisions retry files a judged record version 1.0.0 kept, with its id and
   assert.equal((await submit(t, h, "/decisions retry")).reason, `${sent.id} filed: ${path}.`);
   assert.equal(readFileSync(path, "utf8"), sent.markdown);
   assert.equal(existsSync(kept), false, "the kept copy is dropped");
-  assert.match((await submit(t, h, "/decisions")).reason, new RegExp(`${sent.id} {2}-> {2}${path}$`));
+  const { reason } = await submit(t, h, "/decisions");
+  assert.ok(reason.endsWith(`${sent.id}  ->  ${path}`), reason);
   assert.equal((await submit(t, h, "carry on"))?.hookSpecificOutput, undefined);
 });
 
