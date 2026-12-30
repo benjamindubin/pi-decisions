@@ -46,10 +46,11 @@ function world() {
 
 /**
  * Runs the verify step in a folder with package.json at version 1.0.0, with git and gh replaced.
+ * @param {import("node:test").TestContext} t
  * @param {ReturnType<typeof world>} w
  */
-function runGuard(w) {
-  const dir = tempDir("publish-workflow-");
+function runGuard(t, w) {
+  const dir = tempDir("publish-workflow-", t);
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "pi-example", version: "1.0.0" }));
   writeFileSync(join(dir, "guard.sh"), guard);
   const answers = {
@@ -89,27 +90,30 @@ test("the workflow verifies first and gates publish behind the release environme
   assert.match(workflow, /verify:\n/);
   assert.match(workflow, /publish:\n\s+needs: verify\n\s+environment: release\n/);
   assert.match(workflow, /node script\/check-package\.mjs --release\n\s+env:\n\s+GH_TOKEN: \$\{\{ github\.token \}\}/);
-  assert.match(workflow, /id-token: write/);
+  // Only the publish job may ask npm for access. The comment at the top of the file also names the permission.
+  const [verify, publish] = workflow.split(/^ {2}publish:$/m);
+  assert.match(publish, /^ {4}permissions:\n {6}contents: read\n {6}id-token: write$/m);
+  assert.doesNotMatch(verify, /^\s+id-token:/m);
   assert.match(workflow, /npm publish --access public/);
   assert.doesNotMatch(workflow, /owner\/install/);
 });
 
 test("the verify step passes a checked commit on main tagged with its version", (t) => {
   if (spawnSync("jq", ["--version"]).status !== 0) return t.skip("jq is not installed");
-  assert.equal(runGuard(world()).ok, true);
+  assert.equal(runGuard(t, world()).ok, true);
   const going = world();
   going.checkRuns.push({ status: "in_progress", conclusion: null });
-  assert.equal(runGuard(going).ok, true, "the tag's own check run may still be going");
+  assert.equal(runGuard(t, going).ok, true, "the tag's own check run may still be going");
 });
 
 test("the verify step stops a tag off main, a tag that is not v<version>, and a commit without a passing check", (t) => {
   if (spawnSync("jq", ["--version"]).status !== 0) return t.skip("jq is not installed");
   const offMain = world();
   offMain.onMain = false;
-  assert.equal(runGuard(offMain).ok, false);
+  assert.equal(runGuard(t, offMain).ok, false);
   const wrongTag = world();
   wrongTag.tag = "v1.0.1";
-  assert.equal(runGuard(wrongTag).ok, false);
+  assert.equal(runGuard(t, wrongTag).ok, false);
   for (const runs of [
     [],
     [{ status: "in_progress", conclusion: null }],
@@ -117,6 +121,6 @@ test("the verify step stops a tag off main, a tag that is not v<version>, and a 
   ]) {
     const w = world();
     w.checkRuns = runs;
-    assert.equal(runGuard(w).ok, false, JSON.stringify(runs));
+    assert.equal(runGuard(t, w).ok, false, JSON.stringify(runs));
   }
 });

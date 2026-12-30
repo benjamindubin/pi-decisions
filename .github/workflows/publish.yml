@@ -14,7 +14,6 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
     permissions:
       contents: read
       checks: read
@@ -51,7 +50,6 @@ jobs:
     needs: verify
     environment: release
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
