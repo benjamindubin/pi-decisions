@@ -2,22 +2,10 @@
 // lasts as long as the person set it. The backend's timeoutMs is tested in backend.test.mjs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { timeLimit } from "../../lib/judge.mjs";
 import { savesEnded, trackSave } from "../../lib/saves.mjs";
 
 const LONGEST_TIMER = 2 ** 31 - 1;
 const turn = () => new Promise((resolve) => setImmediate(resolve));
-
-test("a classifierTimeoutMs above Node's longest timer lasts as long as it says", (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const limit = timeLimit(LONGEST_TIMER + 1_000);
-  t.mock.timers.tick(LONGEST_TIMER);
-  t.mock.timers.tick(999);
-  assert.equal(limit.signal.aborted, false);
-  t.mock.timers.tick(1);
-  assert.equal(limit.signal.aborted, true);
-  assert.equal(limit.signal.reason.name, "TimeoutError");
-});
 
 test("a quitWaitMs above Node's longest timer lasts as long as it says", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -34,13 +22,4 @@ test("a quitWaitMs above Node's longest timer lasts as long as it says", async (
   await quit;
   assert.equal(over, true);
   saved();
-});
-
-test("a wait that is called off ends no judgment later", (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const limit = timeLimit(LONGEST_TIMER + 1_000);
-  t.mock.timers.tick(LONGEST_TIMER);
-  limit.done();
-  t.mock.timers.tick(LONGEST_TIMER);
-  assert.equal(limit.signal.aborted, false);
 });

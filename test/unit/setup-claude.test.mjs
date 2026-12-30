@@ -1,5 +1,5 @@
 // script/setup and Claude Code, in a throwaway home: with the person's yes, two hooks are added to Claude Code's user
-// settings and nothing else changes; --check reports them and the decision model setting; --restore-claude-code and
+// settings and nothing else changes; --check reports them; --restore-claude-code and
 // --uninstall give back the original file byte for byte. Without a terminal and without an answer, the file is left
 // alone.
 import assert from "node:assert/strict";
@@ -139,7 +139,7 @@ test("with the person's yes, setup adds exactly the two hooks, says which file i
   assert.ok(settings(dir).startsWith('{\n    "model": "example",\n    "env": {"A": "\\u00e9"},'), "earlier bytes kept");
   const check = setup(dir, "--check");
   assert.match(check.out, /Claude Code hooks: in place/);
-  assert.match(check.out, /Decision model: none, so no message is judged/);
+  assert.doesNotMatch(check.out, /judged/);
   const again = setup(dir);
   assert.match(again.out, /the hooks are already in place/);
   const restored = setup(dir, "--restore-claude-code");
@@ -172,37 +172,18 @@ test("a settings file created by setup is removed again by the revert", (t) => {
   assert.equal(existsSync(join(dir, ".claude", "settings.json")), false);
 });
 
-test("--check reports the decision model, and choosing where records go again keeps it", (t) => {
+test("choosing where records go again keeps every other setting, and a no leaves Claude Code alone", (t) => {
   const dir = home(t);
   const config = join(dir, ".config", "pi-decisions", "config.json");
   mkdirSync(dirname(config), { recursive: true });
-  writeFileSync(
-    config,
-    JSON.stringify({
-      backend: { kind: "cwd" },
-      classifier: { url: "http://127.0.0.1:1/v1", model: "example-decider" },
-    }),
-  );
-  const check = setup(dir, "--check");
-  assert.match(
-    check.out,
-    /Decision model: example-decider at http:\/\/127\.0\.0\.1:1\/v1, files a message at 0\.5 or more/,
-  );
-  assert.match(check.out, /Decision model token: none/);
-  // A secrets file without a token supplies none, and --check says so.
-  writeFileSync(join(dirname(config), "secrets.json"), "{}");
-  assert.match(setup(dir, "--check").out, /Decision model token: none/);
-  writeFileSync(join(dirname(config), "secrets.json"), JSON.stringify({ classifierToken: "t" }));
-  assert.match(setup(dir, "--check").out, /Decision model token: classifierToken in .*secrets\.json/);
-  // A token that cannot go in a header is reported with where it is read, and nothing of its value.
-  writeFileSync(join(dirname(config), "secrets.json"), JSON.stringify({ classifierToken: "Pd3Fg\nHj5Kl7" }));
-  const refused = setup(dir, "--check");
-  assert.match(refused.out, /Decision model token problem: the decision model token is not usable: .*secrets\.json\./);
-  assert.doesNotMatch(refused.out, /Pd3Fg|Hj5Kl7/);
+  writeFileSync(config, JSON.stringify({ backend: { kind: "cwd" }, maxQuestionLength: 200, theirs: { kept: true } }));
   setup(dir, "--answers", answers(dir, { choice: "2", path: join(dir, "records"), claudeCode: false }));
   const kept = JSON.parse(readFileSync(config, "utf8"));
-  assert.deepEqual(kept.classifier, { url: "http://127.0.0.1:1/v1", model: "example-decider" });
-  assert.equal(kept.backend.kind, "folder");
+  assert.deepEqual(kept, {
+    backend: { kind: "folder", path: join(dir, "records") },
+    maxQuestionLength: 200,
+    theirs: { kept: true },
+  });
   assert.equal(settings(dir), ORIGINAL, "a no leaves Claude Code alone");
 });
 

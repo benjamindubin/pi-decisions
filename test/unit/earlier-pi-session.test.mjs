@@ -157,6 +157,21 @@ test("a judged record whose save failed is filed at the start, with its id and b
   assert.deepEqual(f.messages, []);
 });
 
+test("an interpretation can be added to a judged record, and keeps every byte before it", async (t) => {
+  const s = session();
+  settingsOf(s, { backend: { kind: "cwd" } });
+  s.entries.push(...earlierPiSession(s.cwd));
+  const f = instance(s, { reason: "resume" });
+  t.after(() => f.stop());
+  const { id, fileName, markdown } = s.entries.find((e) => e.data?.typed === "go with plan B").data.decisions[0].record;
+  const added = await f.tools
+    .get("decision_interpret")
+    .execute("interpret-1", { decisionId: id, text: "Plan B it is." }, undefined, undefined, f.ctx);
+  assert.equal(added.content[0].text, `Interpretation added to ${id}.`);
+  const now = readFileSync(join(s.cwd, "decisions", fileName), "utf8");
+  assert.ok(now.startsWith(`${markdown.trimEnd()}\n\n## Interpretation (agent-written`), now);
+});
+
 test("/decisions retry files a judged record whose save still fails at the start, and the agent hears of neither", async (t) => {
   const s = session();
   const blocked = join(s.cwd, "blocked");

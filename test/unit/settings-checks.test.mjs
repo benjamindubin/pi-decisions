@@ -1,5 +1,4 @@
-// A setting that can never work is reported when the settings file is read, by its name, not at the first save or
-// judgment.
+// A setting that can never work is reported when the settings file is read, by its name, not at the first save.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -28,26 +27,6 @@ test("a script backend's time limit that is not a number of milliseconds above 0
     const { config } = read(t, { backend: { ...backend, ...given } });
     assert.equal(config.problem, undefined, JSON.stringify(given));
     assert.deepEqual(config.backend, { ...backend, ...given });
-  }
-});
-
-test("a decision model address that is no address is reported, and records still have their backend", (t) => {
-  for (const url of [
-    "http://",
-    "https://",
-    "http://127.0.0.1:abc/v1",
-    "http://127.0.0.1:99999/v1",
-    "ftp://x.example",
-  ]) {
-    const { path, config } = read(t, { backend: { kind: "cwd" }, classifier: { url, model: "m" } });
-    assert.equal(config.judgeProblem, `${path}: classifier.url must be an http:// or https:// address`, url);
-    assert.equal(config.classifier, null, "the decision model is off");
-    assert.equal(config.problem, undefined);
-  }
-  for (const url of ["http://127.0.0.1:8080/v1", "https://x.example", "http://[::1]:8080/v1/"]) {
-    const { config } = read(t, { backend: { kind: "cwd" }, classifier: { url, model: "m" } });
-    assert.equal(config.judgeProblem, undefined, url);
-    assert.equal(config.classifier.url, url);
   }
 });
 

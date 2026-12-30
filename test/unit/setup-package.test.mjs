@@ -33,7 +33,6 @@ function fixture() {
     "script/setup",
     "script/setup.mjs",
     "messages.json",
-    "prompts/is-decision.json",
     "prompts/agent.json",
     "prompts/claude-command-note.txt",
     "bin/pi-decisions",

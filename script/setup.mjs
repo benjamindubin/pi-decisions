@@ -52,11 +52,11 @@ import {
   plannedChange,
   revertText,
 } from "../lib/claude-settings.mjs";
-import { backendFrom, configPath, loadConfig, removeConfig, saveConfig, secretsPath } from "../lib/config.mjs";
-import { classifierFor } from "../lib/judge.mjs";
+import { backendFrom, configPath, loadConfig, removeConfig, saveConfig } from "../lib/config.mjs";
 import { msg } from "../lib/messages.mjs";
 import { privateFolder } from "../lib/private.mjs";
 import { findProgram, programEnv } from "../lib/programs.mjs";
+import { notJudged } from "../lib/replies.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -163,7 +163,7 @@ function saveJson(path, value) {
 }
 
 /**
- * Saves the backend, keeping every other setting in the file, such as the decision model. A settings folder this makes
+ * Saves the backend, keeping every other setting in the file. A settings folder this makes
  * goes into the record at once, so uninstall may remove it once empty.
  * @param {any} backend
  * @param {any} record
@@ -629,21 +629,6 @@ function hookStatus(record) {
   return msg("setup", "hooksNotAdded");
 }
 
-/** What --check says about the decision model setting. @param {any} config */
-function judgeStatus(config) {
-  const c = config.classifier;
-  if (!c) return [msg("setup", "noModel")];
-  const model = c.url ? msg("setup", "modelAt", { model: c.model, url: c.url }) : c.model;
-  const lines = [msg("setup", "model", { model, cutoff: config.decisionCutoff })];
-  if (c.url) {
-    // Where the token the judge would send is read, found the way the judge finds it. Nothing of its value is shown.
-    const chosen = classifierFor(config, { secretsPath: secretsPath() });
-    lines.push(msg("setup", "token", { from: chosen.tokenFrom ?? msg("setup", "noToken") }));
-    if (chosen.problem) lines.push(msg("setup", "tokenProblem", { problem: chosen.problem }));
-  } else lines.push(msg("setup", "piModelOnly"));
-  return lines;
-}
-
 /**
  * What every path that asks says first: how many questions follow and how to change the answers later. Each path
  * that asks calls this, so a new question cannot leave it out.
@@ -726,12 +711,8 @@ function problems() {
   const found = [];
   const config = loadConfig();
   if (config.problem) found.push(config.problem);
-  if (config.judgeProblem) found.push(config.judgeProblem);
   if (config.quitProblem) found.push(config.quitProblem);
   if (config.panelProblem) found.push(config.panelProblem);
-  if (config.classifier?.url) {
-    if (classifierFor(config, { secretsPath: secretsPath() }).problem) found.push(msg("setup", "tokenUnusable"));
-  }
   if (!piInstalled()) found.push(msg("setup", "piMissing"));
   else {
     const listed = piListed();
@@ -777,7 +758,7 @@ async function main() {
   if (args.includes("--check")) {
     const { found, config } = problems();
     say(savedWhere(config));
-    for (const line of judgeStatus(config)) say(line);
+    if (config.leftover) say(notJudged(config.leftover));
     say(hookStatus(readRecord()));
     if (readRecord().claudeCode && !commandProblems().length)
       say(msg("setup", "commandsIn", { folder: claudeCommandsFolder() }));
