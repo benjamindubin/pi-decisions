@@ -32,6 +32,14 @@ A `maxQuestionLength` setting that is not a whole number of 1 or more uses the d
 
 If the setting becomes invalid during a session, the next question uses the default without a new warning. Once corrected, the new limit applies to the next question without a reload.
 
+## Quitting Pi
+
+| Setting | What it does | Default |
+|---|---|---|
+| `quitWaitMs` | How long quitting Pi waits for records still being saved, in milliseconds. A record not saved by then is saved when the session starts again. | `3000` |
+
+A `quitWaitMs` setting that is not a number of 0 or more uses the default. Pi warns at each session start, and `script/setup --check` reports it.
+
 ## The decision model
 
 A decision model can judge each message you type and file the ones it calls a decision. It is off until you name one.
@@ -41,7 +49,6 @@ A decision model can judge each message you type and file the ones it calls a de
 | `classifier` | The decision model: `null` for none, `{"model": "provider/id"}` for a decision model available in Pi, or `{"url": URL, "model": NAME}` for a System One endpoint, a server that answers the request shown in [the reference](reference.md#the-decision-model). A model in Pi works only in Pi. Claude Code needs an endpoint. | `null` |
 | `decisionCutoff` | The probability of yes, from 0 to 1, at or above which a message is filed. | `0.5` |
 | `classifierTimeoutMs` | The longest one judgment may take, in milliseconds. In Claude Code the wait for the message to appear in the transcript counts too. A judgment that takes longer files nothing and counts as the model not answering: one line, once per session, and no second try. | `30000` |
-| `quitWaitMs` | How long quitting Pi waits for judgments still running and for records still being saved, in milliseconds. A message whose judgment the quit stopped is judged when the session starts again. | `3000` |
 
 For example:
 

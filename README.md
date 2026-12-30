@@ -80,7 +80,6 @@ In Claude Code, `/decide`, `/answer` and `/decisions` never reach the agent. Cla
 | `/decide TEXT` | File your words as a decision that answers no question, and tell the agent. |
 | `/decisions` | List this session's decisions and how each was filed, then the questions still waiting, numbered. |
 | `/decisions retry` | File again, under the same ids, the decisions whose save failed. |
-| `/decisions remove N` | Move record N that the decision model filed, as /decisions numbers it, into a removed folder beside it, and say where. |
 | `pi-decisions --version` | Print the version of pi-decisions. |
 | `pi-decisions file-transcript` | File a message you typed in a Claude Code session, read from its transcript. |
 | `--transcript FILE` | The Claude Code transcript to read. Required. |

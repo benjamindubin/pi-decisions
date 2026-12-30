@@ -7,11 +7,6 @@
 // gives them back. Alt+D or a click brings back a panel closed with Escape, /question the last question, and /answer and
 // /decide file the person's own words. decision_close closes a waiting form already settled elsewhere.
 // decision_interpret adds an agent's reading of a filed answer in its own marked section. Other packages ask through Pi's event bus (lib/contract.mjs).
-//
-// With a decision model in the settings, the input handler puts each message the person typed to it in the background
-// (lib/judge.mjs; lib/claude-hook.mjs is the Claude Code end of the same rule) and files a yes at the cut-off. Failure
-// rule: any failure of a judgment files nothing and never stops the message, which has already gone on. Not covered: a
-// message sent by an extension or over RPC, and a command (text starting with "/").
 
 import { randomBytes } from "node:crypto";
 import { type ExtensionAPI, type ExtensionContext, SettingsManager } from "@earendil-works/pi-coding-agent";
@@ -33,45 +28,38 @@ import {
 } from "../lib/card.mjs";
 import { command, describe, REOPEN_KEY, registeredName, wordsOf } from "../lib/commands.mjs";
 import { CompactionGate } from "../lib/compaction-gate.mjs";
-import { loadConfig, secretsPath } from "../lib/config.mjs";
+import { loadConfig } from "../lib/config.mjs";
 import { listen, sendAnswer, sendFiled, sendSettled } from "../lib/contract.mjs";
 import {
   ANSWER_ENTRY,
   BY_COMMAND,
   Desk,
-  JUDGE_ENTRY,
   OPEN_ENTRY,
   OUTBOX_ENTRY,
   PANEL_ENTRY,
   REMOVED_ENTRY,
   retryDelaysFrom,
   SETTLED_ENTRY,
+  TOLD_ENTRY,
 } from "../lib/desk.mjs";
 import { listenToDisplays, sendForms } from "../lib/displays.mjs";
 import { INFO_ENTRY, renderInfoStrip } from "../lib/info-strip.mjs";
-import { classifierFor, judgeable } from "../lib/judge.mjs";
-import { Judgments } from "../lib/judgments.mjs";
 import { msg } from "../lib/messages.mjs";
 import { PanelFocus, VIEWPORT_MARK } from "../lib/panel-focus.mjs";
 import { panelHeight } from "../lib/panel-height.mjs";
 import { checkForm, LIMITS } from "../lib/question.mjs";
 import { addInterpretation } from "../lib/record.mjs";
-import { moveAside } from "../lib/remove.mjs";
 import {
   closedByAgent,
   closedHow,
   listLine,
-  moved,
   NOTHING_TO_RETRY,
-  noJudgedRecord,
-  notMoved,
-  notSavedNotMoved,
-  REMOVE_HINT,
+  notJudged,
   RETRY_HINT,
   retriedFiled,
-  savedByScript,
   stillNotFiled,
 } from "../lib/replies.mjs";
+import { savesEnded, trackSave } from "../lib/saves.mjs";
 import { companyName, markIdFor } from "../lib/vendor/provider-marks.mjs";
 import { VERSION } from "../lib/version.mjs";
 
@@ -466,8 +454,8 @@ export default function decisions(pi: ExtensionAPI) {
         `stageable:${reasons.notIgnored}:${reasons.tracked.length > 0}:${folder}`,
         stageableText(folder, reasons),
       ),
-    // Every save the Desk starts is one a quit waits for (lib/judgments.mjs), across a reload.
-    onSaving: (saving) => judgments.track(saving),
+    // Every save the Desk starts is one a quit waits for, across a reload.
+    onSaving: trackSave,
     onOpen: () => sendOpenForms(),
     onFiled: (item, decision) => {
       if (!alive) return;
@@ -481,13 +469,7 @@ export default function decisions(pi: ExtensionAPI) {
       // Answers filed again at a start are told together, once, by the start itself.
       if ((item as { recovered?: boolean }).recovered || !item.decisions.every((d) => d.filing)) return;
       const failed = item.decisions.filter((d) => d.filing && !d.filing.ok);
-      // The model is told nothing of a record the decision model filed, not even that its save failed.
-      const judged = Boolean((item.result as { judged?: unknown }).judged);
-      if (failed.length)
-        tellNotFiled(
-          failed.map((d) => ({ id: d.id, error: String(d.filing.error) })),
-          !judged,
-        );
+      if (failed.length) tellNotFiled(failed.map((d) => ({ id: d.id, error: String(d.filing.error) })));
     },
   });
 
@@ -1288,59 +1270,19 @@ export default function decisions(pi: ExtensionAPI) {
     releaseGuards.add(off);
   }
 
-  // ---- the decision model judging what the person types (lib/judge.mjs holds the rule; lib/claude-hook.mjs is the
-  // Claude Code end). lib/judgments.mjs owns each judgment from the message typed to its record saved, across a reload
-  // and up to a quit; this instance hands it Pi's events and the callbacks below. The model is told nothing.
-  let judgeSettings = loadConfig();
-  let classifier: ReturnType<typeof classifierFor> = { classify: null };
-  const toldJudge = new Set<string>();
+  let settings = loadConfig();
+  const told = new Set<string>();
 
   /** One notice per session, by its kind; the session keeps that it was told. */
   function tellOnce(kind: string, text: string) {
-    if (!alive || toldJudge.has(kind)) return;
-    toldJudge.add(kind);
-    pi.appendEntry(JUDGE_ENTRY, { told: kind });
-    ctx?.ui.notify(text, "warning");
-  }
-
-  const judgments = new Judgments({
-    append: (data) => pi.appendEntry(JUDGE_ENTRY, data),
-    tell: tellOnce,
-    file: (message, verdict, model) => {
-      const title = message.text.split(/\r?\n/).find((line) => line.trim()) ?? message.text;
-      desk.submit(null, {
-        kind: "submitted",
-        answers: [],
-        typed: { answer: message.text, title, asked: message.asked },
-        judged: { model, probability: verdict.probability },
-        source: { judge_id: message.id },
-      } as never);
-    },
-    current: () => alive,
-  });
-
-  /** The assistant's last text on the session's branch, the question a typed message answers, or null. */
-  function lastAssistantText(context: ExtensionContext): string | null {
-    let branch: unknown[];
+    if (!alive || told.has(kind)) return;
+    told.add(kind);
     try {
-      branch = context.sessionManager.getBranch();
+      pi.appendEntry(TOLD_ENTRY, { told: kind });
     } catch {
-      return null;
+      return; // one the session cannot keep is not given: every start would give it again
     }
-    for (let i = branch.length - 1; i >= 0; i -= 1) {
-      const entry = branch[i] as { type?: string; message?: { role?: string; content?: unknown } };
-      if (entry.type !== "message" || entry.message?.role !== "assistant") continue;
-      const content = entry.message.content;
-      const text = (Array.isArray(content) ? content : [])
-        .filter(
-          (part): part is { type: "text"; text: string } => part?.type === "text" && typeof part.text === "string",
-        )
-        .map((part) => part.text)
-        .join("\n")
-        .trim();
-      if (text) return text;
-    }
-    return null;
+    ctx?.ui.notify(text, "warning");
   }
 
   let stopReopenKey: (() => void) | undefined;
@@ -1369,10 +1311,11 @@ export default function decisions(pi: ExtensionAPI) {
     );
     Promise.all(settled).then(() => {
       const failed = retried.filter((d) => d.filing && !d.filing.ok);
-      const byJudge = (d: (typeof failed)[number]) => d.record?.front?.filed_by === "decision model";
-      const told = (list: typeof failed) => list.map((d) => ({ id: d.id, error: String(d.filing.error) }));
-      if (failed.some((d) => !byJudge(d))) tellNotFiled(told(failed.filter((d) => !byJudge(d))));
-      if (failed.some(byJudge)) tellNotFiled(told(failed.filter(byJudge)), false);
+      // Version 1.0.0's decision model filed records too, and the agent was told nothing of those.
+      const byModel = (d: (typeof failed)[number]) => d.record?.front?.filed_by === "decision model";
+      const list = (some: typeof failed) => some.map((d) => ({ id: d.id, error: String(d.filing.error) }));
+      tellNotFiled(list(failed.filter((d) => !byModel(d))));
+      tellNotFiled(list(failed.filter(byModel)), false);
     });
     reopenOpenForms(context);
     // Messages an earlier instance sent that the model never read go again, once this start is over.
@@ -1383,33 +1326,22 @@ export default function decisions(pi: ExtensionAPI) {
       if (message?.id && !readByModel(message.id)) outbox.set(message.id, { message, sent: false });
     }
     if (outbox.size) later(0, () => flushOutbox());
-    judgeSettings = loadConfig();
-    for (const problem of [judgeSettings.problem, judgeSettings.judgeProblem])
+    settings = loadConfig();
+    for (const problem of [settings.problem, settings.quitProblem])
       if (problem) context.ui.notify(msg("pi", "settingsProblem", { problem }), "warning");
-    if (judgeSettings.panelProblem)
+    if (settings.panelProblem)
       context.ui.notify(
-        msg("pi", "panelProblem", {
-          problem: judgeSettings.panelProblem,
-          limit: judgeSettings.maxQuestionLength,
-        }),
+        msg("pi", "panelProblem", { problem: settings.panelProblem, limit: settings.maxQuestionLength }),
         "warning",
       );
-    classifier = judgeSettings.judgeProblem
-      ? { classify: null }
-      : classifierFor(judgeSettings, { registry: context.modelRegistry, secretsPath: secretsPath() });
     // The notices this session was told already, which tellOnce does not give again.
-    toldJudge.clear();
+    told.clear();
     for (const entry of context.sessionManager.getEntries()) {
-      const told =
-        entry.type === "custom" && entry.customType === JUDGE_ENTRY && (entry.data as { told?: string })?.told;
-      if (told) toldJudge.add(told);
+      const kind =
+        entry.type === "custom" && entry.customType === TOLD_ENTRY && (entry.data as { told?: string })?.told;
+      if (kind) told.add(kind);
     }
-    judgments.start(context.sessionManager.getEntries(), {
-      classify: classifier.classify,
-      label: classifier.label,
-      problem: classifier.problem,
-      cutoff: judgeSettings.decisionCutoff,
-    });
+    if (settings.leftover) tellOnce("not-judged", notJudged(settings.leftover));
   });
 
   // The moments a held message can go, and the end of a turn, when anything the turn did not read goes again.
@@ -1451,11 +1383,10 @@ export default function decisions(pi: ExtensionAPI) {
     later(0, afterBusyWork);
   });
 
-  // A quit waits, up to quitWaitMs, for the judgments in flight and every save (lib/judgments.mjs); a reload or a
-  // switch does not wait.
+  // A quit waits, up to quitWaitMs, for every save; a reload or a switch does not wait.
   pi.on("session_shutdown", (event) => {
     const quitting = (event as { reason?: string } | undefined)?.reason === "quit";
-    const waiting = quitting ? judgments.quit(judgeSettings.quitWaitMs) : undefined;
+    const waiting = quitting ? savesEnded(settings.quitWaitMs) : undefined;
     if (waiting) return waiting.then(shutDown);
     shutDown();
   });
@@ -1544,12 +1475,9 @@ export default function decisions(pi: ExtensionAPI) {
     }
   }
 
-  // A message the person typed is put to the decision model, when one is configured, in the background.
-  pi.on("input", (event, context) => {
-    // A message the person typed during a compaction goes before anything the gate holds.
+  // A message the person typed during a compaction goes before anything the gate holds.
+  pi.on("input", (event) => {
     if (event.source === "interactive") gate.input(event.text);
-    if (event.source === "interactive" && judgeable(event.text))
-      judgments.typed(event.text, lastAssistantText(context));
     return { action: "continue" };
   });
 
@@ -1945,35 +1873,16 @@ export default function decisions(pi: ExtensionAPI) {
         else context.ui.notify(summary, "error");
         return;
       }
-      const [word, number] = String(args ?? "")
-        .trim()
-        .split(/\s+/);
-      const removed = new Map<string, string>();
+      // The records version 1.0.0's /decisions remove moved aside stay out of the list.
+      const removed = new Set<string>();
       for (const entry of context.sessionManager?.getEntries?.() ?? []) {
         if (entry.type !== "custom" || entry.customType !== REMOVED_ENTRY) continue;
-        const data = entry.data as { id?: string; location?: string } | undefined;
-        if (data?.id && data.location) removed.set(data.id, data.location);
+        const id = (entry.data as { id?: string } | undefined)?.id;
+        if (id) removed.add(id);
       }
-      const listed = [...desk.byDecision.values()].filter((d) => !removed.has(d.id));
-      const judged = listed.filter((d) => d.record?.front?.filed_by === "decision model");
-      if (word === command("/decisions remove N").name.split(" ")[1]) {
-        tellInfo(context, removeJudged(judged, Number(number)));
-        return;
-      }
-      const lines: string[] = [];
-      for (const d of listed) {
-        const saved = desk.saveState(d);
-        const where = listedWhere(saved);
-        const n = judged.indexOf(d);
-        lines.push(
-          listLine(
-            d.id,
-            where,
-            n >= 0 ? { n: n + 1, probability: Number(d.record.front.judge_probability) } : undefined,
-          ),
-        );
-      }
-      if (judged.length) lines.push(REMOVE_HINT);
+      const lines = [...desk.byDecision.values()]
+        .filter((d) => !removed.has(d.id))
+        .map((d) => listLine(d.id, listedWhere(desk.saveState(d))));
       for (const settled of desk.settled.values()) {
         const closure = closedHow(settled, plain(settled.reference).text);
         lines.push(`${settled.questions.map((q) => plain(q).text).join(" | ")}: ${closure}`);
@@ -2000,28 +1909,6 @@ export default function decisions(pi: ExtensionAPI) {
       tellInfo(context, lines.length ? lines.join("\n") : msg("pi", "noneYet"));
     },
   });
-
-  /** /decisions remove N: moves judged record N into a "removed" folder beside it and says where. */
-  function removeJudged(judged: ReturnType<typeof desk.byDecision.get>[], n: number): string {
-    const d = Number.isInteger(n) && n >= 1 ? judged[n - 1] : undefined;
-    if (!d) return noJudgedRecord(n);
-    const saved = desk.saveState(d);
-    if (saved.state !== "saved" || !saved.location) return notSavedNotMoved(d.id, saved.state);
-    if (d?.filing?.backend === "script") return savedByScript(d.id, saved.location);
-    let to: string;
-    try {
-      to = moveAside(saved.location);
-    } catch (error) {
-      return notMoved(error);
-    }
-    // The record is moved: whatever happens to the session's note of it now, the reply says where it went.
-    try {
-      pi.appendEntry(REMOVED_ENTRY, { id: d.id, location: to });
-    } catch (error) {
-      return moved(d.id, to, error);
-    }
-    return moved(d.id, to);
-  }
 
   /** The package gets the same answer on submit and on rejoin, never a new filing on rejoin. */
   function busAnswer(item: ReturnType<Desk["submit"]>) {

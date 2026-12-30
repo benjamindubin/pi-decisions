@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { timeLimit } from "../../lib/judge.mjs";
-import { Judgments } from "../../lib/judgments.mjs";
+import { savesEnded, trackSave } from "../../lib/saves.mjs";
 
 const LONGEST_TIMER = 2 ** 31 - 1;
 const turn = () => new Promise((resolve) => setImmediate(resolve));
@@ -21,12 +21,11 @@ test("a classifierTimeoutMs above Node's longest timer lasts as long as it says"
 
 test("a quitWaitMs above Node's longest timer lasts as long as it says", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const judgments = new Judgments(/** @type {any} */ ({}));
   /** @type {(value?: unknown) => void} */
   let saved = () => {};
-  judgments.track(new Promise((resolve) => (saved = resolve)));
+  trackSave(new Promise((resolve) => (saved = resolve)));
   let over = false;
-  const quit = judgments.quit(LONGEST_TIMER + 1_000)?.then(() => (over = true));
+  const quit = savesEnded(LONGEST_TIMER + 1_000)?.then(() => (over = true));
   t.mock.timers.tick(LONGEST_TIMER);
   t.mock.timers.tick(999);
   await turn();

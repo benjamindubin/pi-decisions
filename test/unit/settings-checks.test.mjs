@@ -51,6 +51,20 @@ test("a decision model address that is no address is reported, and records still
   }
 });
 
+test("a quitWaitMs that is no number of milliseconds is reported, and the default stays in force", (t) => {
+  for (const quitWaitMs of ["3s", -1, null, true, []]) {
+    const { path, config } = read(t, { backend: { kind: "cwd" }, quitWaitMs });
+    assert.equal(config.quitProblem, `${path}: quitWaitMs must be a number of milliseconds, 0 or more`);
+    assert.equal(config.quitWaitMs, 3000);
+    assert.equal(config.problem, undefined);
+  }
+  for (const quitWaitMs of [0, 200, 1.5]) {
+    const { config } = read(t, { backend: { kind: "cwd" }, quitWaitMs });
+    assert.equal(config.quitProblem, undefined);
+    assert.equal(config.quitWaitMs, quitWaitMs);
+  }
+});
+
 test("a records folder given as ~ alone is the home folder", () => {
   assert.deepEqual(backendFrom({ choice: "2", path: "~" }, "/h"), { kind: "folder", path: "/h" });
   assert.deepEqual(backendFrom({ choice: "2", path: "~/records" }, "/h"), { kind: "folder", path: "/h/records" });

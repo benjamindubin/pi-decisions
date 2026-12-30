@@ -727,6 +727,7 @@ function problems() {
   const config = loadConfig();
   if (config.problem) found.push(config.problem);
   if (config.judgeProblem) found.push(config.judgeProblem);
+  if (config.quitProblem) found.push(config.quitProblem);
   if (config.panelProblem) found.push(config.panelProblem);
   if (config.classifier?.url) {
     if (classifierFor(config, { secretsPath: secretsPath() }).problem) found.push(msg("setup", "tokenUnusable"));

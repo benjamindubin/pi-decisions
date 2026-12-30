@@ -178,7 +178,7 @@
     },
     {
       "name": "/decisions",
-      "does": "List this session's decisions and open questions, or retry or remove records"
+      "does": "List this session's decisions and open questions, or retry a failed save"
     }
   ],
   "preferences": [
