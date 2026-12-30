@@ -97,7 +97,7 @@
       "ok": true,
       "schema": "pi-decisions.receipt.v1",
       "id": "dec-aaaaababcdef",
-      "location": "@CWD@/decisions/2026-12-30-approved-dec-aaaaababcdef.md",
+      "location": "@DECISIONS@/2026-12-30-approved-dec-aaaaababcdef.md",
       "bytes": 855,
       "sha256": "6046e39a162dc3cdfd5e18a525a95a9ac5e769a4ec095439f726847d3511dc40",
       "backend": "cwd"
@@ -188,7 +188,7 @@
       "ok": true,
       "schema": "pi-decisions.receipt.v1",
       "id": "dec-aaaaafabcdef",
-      "location": "@CWD@/decisions/2026-12-30-go-with-plan-b-dec-aaaaafabcdef.md",
+      "location": "@DECISIONS@/2026-12-30-go-with-plan-b-dec-aaaaafabcdef.md",
       "bytes": 868,
       "sha256": "72829464c690395e3b164779312d2a2f11859559344c5c05894fe6b87d29f0d4",
       "backend": "cwd"
@@ -200,7 +200,7 @@
     "customType": "pi-decisions-removed",
     "data": {
       "id": "dec-aaaaababcdef",
-      "location": "@CWD@/decisions/removed/2026-12-30-approved-dec-aaaaababcdef.md"
+      "location": "@DECISIONS@/removed/2026-12-30-approved-dec-aaaaababcdef.md"
     }
   },
   {
@@ -208,7 +208,7 @@
     "id": "e10",
     "customType": "pi-decisions-info",
     "data": {
-      "text": "Moved dec-aaaaababcdef to @CWD@/decisions/removed/2026-12-30-approved-dec-aaaaababcdef.md. It is no longer listed."
+      "text": "Moved dec-aaaaababcdef to @DECISIONS@/removed/2026-12-30-approved-dec-aaaaababcdef.md. It is no longer listed."
     }
   },
   {
@@ -350,7 +350,7 @@
       "ok": true,
       "schema": "pi-decisions.receipt.v1",
       "id": "dec-aaaaaeabcdef",
-      "location": "@CWD@/decisions/2026-12-30-keep-the-cache-dec-aaaaaeabcdef.md",
+      "location": "@DECISIONS@/2026-12-30-keep-the-cache-dec-aaaaaeabcdef.md",
       "bytes": 564,
       "sha256": "c9bb98d4bb3b53ee694b833236bf3ddcaa8609551755614a310a90ecbeeccb4b",
       "backend": "cwd"

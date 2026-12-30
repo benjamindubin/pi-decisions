@@ -5,12 +5,14 @@
 //   claude-code.json   the records folder and the hook's state folder of a Claude Code session with the same
 //   setup.json         the files in a home after `script/setup --claude-code`
 // "@CWD@", "@DIR@", "@ROOT@" and "@REPO@" stand for the folders the files were written in.
+// "@DECISIONS@" is the decisions folder in "@CWD@".
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 /** @param {string} name @param {Record<string, string>} places  the folder each mark stands for now */
 function read(name, places) {
   let text = readFileSync(new URL(`../fixtures/1.0.0/${name}`, import.meta.url), "utf8");
+  text = text.replaceAll("@DECISIONS@", "@CWD@/decisions");
   for (const [mark, folder] of Object.entries(places)) text = text.replaceAll(mark, folder);
   return JSON.parse(text);
 }
