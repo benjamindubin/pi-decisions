@@ -10,6 +10,8 @@ The detail behind the [README](../README.md): what the agent can ask, what is ke
 | `decision_close` | Closes a form in this session using its `formId` and a `reference` that names what settled all its unanswered questions. It changes no decision record. |
 | `decision_interpret` | The agent calls it with a decision's id and its own reading of your answer. pi-decisions adds that text to the record, in a separate section marked as written by an agent. Your answer is never changed. |
 
+`decision_ask` is a model-only tool. While active, it stays in the model's tool list when a finder hides callable tools. The model calls it directly, not from a `codemode` script. This applies in any Pi session that loads and enables the tool. Other extensions still ask through the [event bus](for-package-authors.md#asking).
+
 In Pi's terminal, the agent can close its own form once it is set aside or its panel has ended without an answer. It can also close a form another package asked in the same session if the package opted in. That form can be closed on screen, in the queue, or set aside, provided the person has not submitted it.
 
 The session and `/decisions` keep the reference. The tool does not open or verify it. The closure survives a reload, restart, and resume. It does not count as an answer. Claude Code has no corresponding tool.

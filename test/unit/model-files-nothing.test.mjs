@@ -98,6 +98,11 @@ test("the agent's tools ask, close settled forms and add a reading to an existin
   );
 });
 
+test("decision_ask asks the agent to name the project only when the question belongs to one", () => {
+  const ask = tools().find((tool) => tool.name === "decision_ask");
+  assert.match(ask.promptGuidelines.join("\n"), /when a question belongs to a project[^\n]*project\./i);
+});
+
 test("no tool asks the agent to file a decision, beyond the tools listed as known", () => {
   const registered = tools();
   const names = registered.map((t) => t.name);

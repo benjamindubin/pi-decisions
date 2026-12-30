@@ -1743,12 +1743,14 @@ export default function decisions(pi: ExtensionAPI) {
 
   pi.registerTool({
     name: "decision_ask",
+    exposure: "model-only",
     label: "Ask the person",
     description:
       "Ask the person at the keyboard one to four questions that need their decision, each with two to four options and the one you recommend. The tool returns at once with the form open in a panel. Each answer arrives later as a message, exactly as the person picked or typed it, and is filed as a decision record.",
     promptGuidelines: [
       "decision_ask returns at once and its result never holds the answer. After asking, go on with work that does not depend on the answer; when nothing can go on without it, end your turn. The answer arrives as a message, and starts a new turn if you are idle.",
       "Act on a decision asked with decision_ask only once its answer message has arrived.",
+      agentText("askProject"),
       "Write questions, context and options in plain words, using short active sentences with one thought each. Make each question self-contained and put supporting facts and the recommendation's reason in context. Say in each option's description what it changes in practice. Explain unfamiliar terms. Omit internal identifiers the person cannot use, filler, vague claims, boilerplate, em dashes, semicolon chains and slash-joined words.",
     ],
     parameters: AskParams,
