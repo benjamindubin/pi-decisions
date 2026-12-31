@@ -54,3 +54,19 @@ test("a folder answer of ~ means the home folder", async (t) => {
   assert.equal(result.code, 0, result.out);
   assert.equal(JSON.parse(readFileSync(s.config, "utf8")).backend.path, s.home);
 });
+
+test("setup says which fields of an answers file it does not know, and what applies without a choice", async (t) => {
+  const s = sandbox(t);
+  s.withPi();
+  const wrong = await s.setup(["--answers", s.answers({ folder: "/tmp/records", claude: true })]);
+  assert.equal(wrong.code, 0, wrong.out);
+  assert.match(
+    wrong.out,
+    /answers\.json has fields that setup does not know, so they change nothing: folder, claude\./,
+  );
+  assert.match(wrong.out, /answers\.json has no choice, so choice 1 applies/);
+  assert.deepEqual(JSON.parse(readFileSync(s.config, "utf8")).backend, { kind: "cwd" });
+  const right = await s.setup(["--answers", s.answers({ choice: "2", path: "~", claudeCode: false })]);
+  assert.equal(right.code, 0, right.out);
+  assert.doesNotMatch(right.out, /does not know|has no choice/);
+});

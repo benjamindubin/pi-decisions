@@ -63,6 +63,7 @@ function tools() {
       events: bus(),
       registerTool: (/** @type {any} */ tool) => registered.push(tool),
       getAllTools: () => [],
+      getActiveTools: () => [],
       on: (/** @type {string} */ name, /** @type {any} */ handler) => {
         if (name === "session_start") startSession = handler;
       },

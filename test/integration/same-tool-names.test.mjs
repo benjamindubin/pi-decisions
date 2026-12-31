@@ -193,6 +193,7 @@ test("a session that began without this package gets its tools", async (t) => {
   const first = await open({}, []);
   await first.session.prompt("Begin.");
   assert.deepEqual((await open()).on(), OURS);
+  assert.deepEqual((await open()).on(), OURS, "opened again without a request in between");
 });
 
 /** A tool that Pi loads the normal way. In every way to start Pi, ours has to be on or off exactly like this one. */
@@ -247,13 +248,15 @@ for (const cli of [true, false])
           const two = await start(again);
           const at = `${began} -> ${off ? "off -> " : ""}${resumed}`;
           const { ours, twin } = two.both();
-          if (ours !== twin) other.push(`${at}: ours ${ours ? "on" : "off"}`);
+          // A program that embeds Pi can leave out the built-in tools without a flag that we could read. A tool that was
+          // off stays off there.
+          const wanted = off && !cli && again.noTools ? false : twin;
+          if (ours !== wanted) other.push(`${at}: ours ${ours ? "on" : "off"}`);
           await two.session.reload();
           // A reload changes nothing here. Pi turns a normally loaded tool on again, also one that was off.
           if (two.both().ours !== ours) other.push(`${at}, reloaded: ours ${ours ? "off" : "on"}`);
         }
-    // A program that embeds Pi can leave out the built-in tools without a flag that we could read. There, a tool that was
-    // off stays off, and these cases differ from Pi.
+    // These cases differ from Pi in such a program, because an extension is not told how it was started.
     const embedded = [
       "as usual -> no built-in tools but one: ours off",
       "only these tools -> no built-in tools but one: ours off",
@@ -261,8 +264,28 @@ for (const cli of [true, false])
       "no built-in tools, and both named -> both taken away: ours on",
       "no built-in tools but one -> no built-in tools but one: ours off",
     ];
-    assert.deepEqual(
-      other.filter((line) => cli || !line.includes("-> off ->")),
-      cli ? [] : embedded,
-    );
+    assert.deepEqual(other, cli ? [] : embedded);
   });
+
+test("a tool that was switched off before the first request stays off when the session is reloaded or resumed", async (t) => {
+  const open = resumable(t);
+  const first = await open();
+  const rest = ["decision_close", "decision_interpret"];
+  first.session.setActiveToolsByName(first.session.getActiveToolNames().filter((name) => name !== "decision_ask"));
+  await first.session.reload();
+  assert.deepEqual(first.on(), rest, "reloaded");
+  await first.session.prompt("Begin.");
+  assert.deepEqual((await open()).on(), rest, "resumed");
+});
+
+test("words of a message are not read as Pi's options", async (t) => {
+  const { argv } = process;
+  t.after(() => (process.argv = argv));
+  const open = resumable(t);
+  const first = await open();
+  await first.session.prompt("Begin.");
+  first.session.setActiveToolsByName(first.session.getActiveToolNames().filter((name) => name !== "decision_ask"));
+  await first.session.prompt("Go on.");
+  process.argv = [...argv, "-c", "--", "--no-builtin-tools"];
+  assert.deepEqual((await open()).on(), ["decision_close", "decision_interpret"]);
+});

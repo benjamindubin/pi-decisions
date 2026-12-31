@@ -9,7 +9,12 @@
 // decision_interpret adds an agent's reading of a filed answer in its own marked section. Other packages ask through Pi's event bus (lib/contract.mjs).
 
 import { randomBytes } from "node:crypto";
-import { type ExtensionAPI, type ExtensionContext, SettingsManager } from "@earendil-works/pi-coding-agent";
+import {
+  type ExtensionAPI,
+  type ExtensionContext,
+  type SessionEntry,
+  SettingsManager,
+} from "@earendil-works/pi-coding-agent";
 import { decodeKittyPrintable, isKeyRelease, Key, matchesKey } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
 import { agentText, decideText } from "../lib/agent-text.mjs";
@@ -243,6 +248,15 @@ export function writtenBy(context: {
   return `${company ? `${company} ` : ""}${model.id}${named ? ` through ${through}` : ""}`;
 }
 
+/** The entry that names in a session the tools this package turned on. Pi names them only with the first request. */
+const ADDED_ENTRY = "pi-decisions-tools-added";
+
+/** The names in such an entry, and none for every other one. */
+const addedTools = (entry: SessionEntry): string[] =>
+  entry.type === "custom" && entry.customType === ADDED_ENTRY
+    ? ((entry.data as { tools?: string[] } | undefined)?.tools ?? [])
+    : [];
+
 /**
  * The tools of this session for which Pi itself knows whether they were on. Pi turns every other late tool on, and so it
  * does with all of them when it did not restore the session's tools.
@@ -250,20 +264,30 @@ export function writtenBy(context: {
 function restoredTools(pi: ExtensionAPI, context: ExtensionContext, reload: boolean): Set<string> {
   const mentioned = new Set<string>();
   const on = new Set<string>();
+  // A tool that was there, and that a later request went out without: the person had switched it off before.
+  const added = new Set<string>();
   for (const entry of context.sessionManager.getBranch()) {
+    for (const name of addedTools(entry)) added.add(name);
     if (entry.type !== "message" || entry.message.role !== "system") continue;
+    for (const name of added) mentioned.add(name);
     for (const { name } of entry.message.toolsRemoved ?? []) mentioned.add(name) && on.delete(name);
     for (const { name } of entry.message.toolsAdded ?? []) mentioned.add(name) && on.add(name);
   }
+  if (reload) for (const name of added) mentioned.add(name);
   if (reload || mentioned.size === 0) return mentioned;
+  const end = process.argv.indexOf("--");
+  const options = end < 0 ? process.argv : process.argv.slice(0, end);
   // With --no-builtin-tools, Pi restores nothing.
-  if (process.argv.some((flag) => flag === "--no-builtin-tools" || flag === "-nbt")) return new Set();
-  // A program that embeds Pi can ask for the same without the flag. Then no built-in tool of the session is on, and a
-  // tool that was on is turned on again, unless --tools takes it away.
+  if (options.some((option) => option === "--no-builtin-tools" || option === "-nbt")) return new Set();
+  // A program that embeds Pi can ask for the same, and an extension is not told. When no built-in tool of the session is
+  // on, a tool that was on is turned on again, unless --tools takes it away. When the program names one built-in tool, this
+  // cannot be seen, and our tools stay off.
   const active = new Set(pi.getActiveTools());
   const builtIn = pi.getAllTools().filter(({ sourceInfo }) => sourceInfo.source === "builtin");
   if (builtIn.some(({ name }) => on.has(name) && active.has(name))) return mentioned;
-  const listed = process.argv.flatMap((words) => words.split(",").map((word) => word.trim()));
+  const listed = options.flatMap((value, i) =>
+    ["--tools", "-t"].includes(options[i - 1] ?? "") ? value.split(",").map((name) => name.trim()) : [],
+  );
   for (const name of on) if (!listed.includes(`-${name}`)) mentioned.delete(name);
   return mentioned;
 }
@@ -274,6 +298,17 @@ function restoredTools(pi: ExtensionAPI, context: ExtensionContext, reload: bool
  */
 export function cameFrom({ source, path }: { source: string; path: string }): string {
   return /^npm:(@[\w.-]+\/)?[\w.-]+(@[\w.^~-]+)?$/.test(source) ? source : path;
+}
+
+/** The records that version 1.0.0's /decisions remove moved aside in this session, each with its new place. */
+function movedAside(context: ExtensionContext | undefined): Map<string, string | undefined> {
+  const moved = new Map<string, string | undefined>();
+  for (const entry of context?.sessionManager?.getEntries?.() ?? []) {
+    if (entry.type !== "custom" || entry.customType !== REMOVED_ENTRY) continue;
+    const data = entry.data as { id?: string; location?: string } | undefined;
+    if (data?.id) moved.set(data.id, data.location);
+  }
+  return moved;
 }
 
 /** What the ask tool returns: the question is open, the answer comes as a message, and what to do meanwhile. */
@@ -1334,8 +1369,16 @@ export default function decisions(pi: ExtensionAPI) {
     if (waiting.length === 0) return;
     const taken = pi.getAllTools().filter((other) => waiting.some(({ name }) => name === other.name));
     const restored = restoredTools(pi, context, reload);
-    for (const tool of waiting)
-      if (!taken.some(({ name }) => name === tool.name)) tool.register(restored.has(tool.name));
+    const free = waiting.filter((tool) => !taken.some(({ name }) => name === tool.name));
+    for (const tool of free) tool.register(restored.has(tool.name));
+    const known = context.sessionManager.getBranch().flatMap(addedTools);
+    const active = pi.getActiveTools();
+    const first = free.map(({ name }) => name).filter((name) => active.includes(name) && !known.includes(name));
+    try {
+      if (first.length) pi.appendEntry(ADDED_ENTRY, { tools: first });
+    } catch {
+      // A session that cannot keep it starts all the same. Only a tool switched off before the first request comes back.
+    }
     if (taken.length === 0) return;
     const list = (values: string[]) => [...new Set(values)].join(", ");
     context.ui.notify(
@@ -1668,11 +1711,15 @@ export default function decisions(pi: ExtensionAPI) {
       clickedOpen.set(id, { open: !isOpen(), global: options.expanded });
       return { handled: true as const };
     };
+    // Only a record that the decision model of version 1.0.0 filed could be moved aside.
+    const moved = data.judged ? movedAside(ctx) : undefined;
     // The filing state is read at each draw, so the card changes from "Filing" to the receipt when the save ends.
     return card(toggle, (width) => {
       const filingFor = (questionId: string | null) => {
         const d = data.decisions.find((x) => x.questionId === questionId);
-        return d ? (desk.byDecision.get(d.id)?.filing ?? null) : null;
+        const filing = d ? (desk.byDecision.get(d.id)?.filing ?? null) : null;
+        const location = d && moved?.get(d.id);
+        return filing?.ok && location ? { ...filing, location } : filing;
       };
       // A late answer's card shows only the questions it answered.
       const questions = data.form
@@ -1936,13 +1983,8 @@ export default function decisions(pi: ExtensionAPI) {
         else context.ui.notify(summary, "error");
         return;
       }
-      // The records version 1.0.0's /decisions remove moved aside stay out of the list.
-      const removed = new Set<string>();
-      for (const entry of context.sessionManager?.getEntries?.() ?? []) {
-        if (entry.type !== "custom" || entry.customType !== REMOVED_ENTRY) continue;
-        const id = (entry.data as { id?: string } | undefined)?.id;
-        if (id) removed.add(id);
-      }
+      // They stay out of the list.
+      const removed = movedAside(context);
       const lines = [...desk.byDecision.values()]
         .filter((d) => !removed.has(d.id))
         .map((d) => listLine(d.id, listedWhere(desk.saveState(d))));

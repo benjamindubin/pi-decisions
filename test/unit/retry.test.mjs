@@ -146,6 +146,7 @@ function fakePi(backend) {
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
     getAllTools: () => [],
+    getActiveTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: (/** @type {string} */ name, /** @type {any} */ command) => commands.set(name, command),
     appendEntry: (/** @type {string} */ customType, /** @type {any} */ data) => {

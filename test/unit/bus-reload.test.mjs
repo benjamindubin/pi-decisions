@@ -49,6 +49,7 @@ function instance(entries, events, cwd) {
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: () => {},
     getAllTools: () => [],
+    getActiveTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: () => {},
     appendEntry: (/** @type {string} */ customType, /** @type {any} */ data) =>
