@@ -135,6 +135,7 @@ function fakePi(backend) {
     },
     sessionManager: {
       getEntries: () => entries,
+      getBranch: () => entries,
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => null,
@@ -144,6 +145,7 @@ function fakePi(backend) {
     events: bus(),
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
+    getAllTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: (/** @type {string} */ name, /** @type {any} */ command) => commands.set(name, command),
     appendEntry: (/** @type {string} */ customType, /** @type {any} */ data) => {

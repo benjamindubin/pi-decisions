@@ -109,6 +109,7 @@ test("in Pi, decision_ask matches by tool call: a new call with the same words o
     },
     sessionManager: {
       getEntries: () => entries,
+      getBranch: () => entries,
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => null,
@@ -118,6 +119,7 @@ test("in Pi, decision_ask matches by tool call: a new call with the same words o
     events: bus(),
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
+    getAllTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: () => {},
     appendEntry: (/** @type {string} */ customType, /** @type {any} */ data) =>
@@ -179,6 +181,7 @@ test("over the event bus, the same words in two requests are two questions, not 
     },
     sessionManager: {
       getEntries: () => [],
+      getBranch: () => [],
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => null,
@@ -188,6 +191,7 @@ test("over the event bus, the same words in two requests are two questions, not 
     events,
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: () => {},
+    getAllTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: () => {},
     appendEntry: () => {},

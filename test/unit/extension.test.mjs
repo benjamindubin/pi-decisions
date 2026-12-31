@@ -57,12 +57,18 @@ function fakePi({ mode = "tui" } = {}) {
     ui,
     isIdle: () => true,
     model: { provider: "example", id: "model-1" },
-    sessionManager: { getEntries: () => entries, getSessionId: () => "s-1", getSessionFile: () => null },
+    sessionManager: {
+      getEntries: () => entries,
+      getBranch: () => entries,
+      getSessionId: () => "s-1",
+      getSessionFile: () => null,
+    },
   };
   const pi = {
     events,
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
+    getAllTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: (/** @type {string} */ name, /** @type {string} */ command) => commands.set(name, command),
     appendEntry: (/** @type {any} */ customType, /** @type {any} */ data) =>

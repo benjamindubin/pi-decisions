@@ -38,6 +38,7 @@ function instance(entries, events, cwd) {
     },
     sessionManager: {
       getEntries: () => entries,
+      getBranch: () => entries,
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => null,
@@ -47,6 +48,7 @@ function instance(entries, events, cwd) {
     events,
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: () => {},
+    getAllTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: () => {},
     appendEntry: (/** @type {string} */ customType, /** @type {any} */ data) =>

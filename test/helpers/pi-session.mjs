@@ -192,6 +192,7 @@ export function instance(
     events,
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
+    getAllTools: () => [],
     registerEntryRenderer: (/** @type {string} */ type, /** @type {any} */ render) => renderers.set(type, render),
     registerCommand: (/** @type {string} */ name, /** @type {any} */ command) => commands.set(name, command),
     appendEntry: (/** @type {any} */ customType, /** @type {any} */ data) => {

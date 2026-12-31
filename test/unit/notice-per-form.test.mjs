@@ -52,6 +52,7 @@ test("two records of one form that fail a second apart give one notice and one m
     },
     sessionManager: {
       getEntries: () => entries,
+      getBranch: () => entries,
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => null,
@@ -61,6 +62,7 @@ test("two records of one form that fail a second apart give one notice and one m
     events: bus(),
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
+    getAllTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: () => {},
     appendEntry: (/** @type {string} */ customType, /** @type {any} */ data) =>

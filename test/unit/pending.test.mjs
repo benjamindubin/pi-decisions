@@ -61,6 +61,7 @@ function start(entries, backend) {
     },
     sessionManager: {
       getEntries: () => entries,
+      getBranch: () => entries,
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => null,
@@ -70,6 +71,7 @@ function start(entries, backend) {
     events: bus(),
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: () => {},
+    getAllTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: () => {},
     appendEntry: (/** @type {string} */ customType, /** @type {any} */ data) =>

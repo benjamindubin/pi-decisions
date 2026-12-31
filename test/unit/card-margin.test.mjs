@@ -48,6 +48,7 @@ function fakePi({ settings = () => ({}) } = {}) {
     model: { provider: "example", id: "model-1" },
     sessionManager: {
       getEntries: () => [],
+      getBranch: () => [],
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => null,
@@ -57,6 +58,7 @@ function fakePi({ settings = () => ({}) } = {}) {
     events,
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
+    getAllTools: () => [],
     registerEntryRenderer: (/** @type {string} */ type, /** @type {any} */ render) => renderers.set(type, render),
     registerCommand: () => {},
     appendEntry: () => {},

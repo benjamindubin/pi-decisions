@@ -102,6 +102,14 @@ export function form(overrides = {}) {
 /** The first question of a checked form. */
 export const question = (overrides = {}) => form(overrides).questions[0];
 
+/** What Pi hands a session_start handler, for a new session without a terminal. */
+export const emptySession = () => ({
+  mode: "print",
+  cwd: tmpdir(),
+  ui: { notify: () => {} },
+  sessionManager: { getEntries: () => [], getBranch: () => [], getSessionId: () => "s-1" },
+});
+
 /** An event bus that runs handlers synchronously, as Pi's does, and keeps every emitted event. */
 export function bus() {
   /** @type {Map<string, Set<(data: unknown) => void>>} */
