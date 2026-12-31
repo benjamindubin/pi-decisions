@@ -124,7 +124,7 @@ function resumable(/** @type {import("node:test").TestContext} */ t) {
   /** @type {string | undefined} */
   let file;
   return async (
-    /** @type {string[] | undefined} */ tools,
+    /** @type {{tools?: string[], noTools?: "builtin", excludeTools?: string[]}} */ how = {},
     /** @type {((pi: Pi) => void)[]} */ extensions = [decisions],
   ) => {
     const settingsManager = SettingsManager.inMemory(fakePiSettings());
@@ -143,7 +143,7 @@ function resumable(/** @type {import("node:test").TestContext} */ t) {
       settingsManager,
       resourceLoader,
       sessionManager,
-      tools,
+      ...how,
     });
     t.after(() => session.dispose());
     // Pi starts the session of a reload only when an interface is there.
@@ -162,13 +162,13 @@ function resumable(/** @type {import("node:test").TestContext} */ t) {
 
 test("a tool that the person switched off stays off when the session is resumed or reloaded", async (t) => {
   const open = resumable(t);
-  const first = await open(undefined);
+  const first = await open();
   await first.session.prompt("Begin.");
   first.session.setActiveToolsByName(first.session.getActiveToolNames().filter((name) => name !== "decision_ask"));
   await first.session.prompt("Go on.");
   const rest = ["decision_close", "decision_interpret"];
   assert.deepEqual(first.on(), rest);
-  const again = await open(undefined);
+  const again = await open();
   assert.deepEqual(again.on(), rest, "resumed");
   await again.session.reload();
   assert.deepEqual(again.on(), rest, "reloaded");
@@ -176,17 +176,93 @@ test("a tool that the person switched off stays off when the session is resumed 
 
 test("tools that were on stay on when the session is resumed or reloaded, unless --tools takes one away", async (t) => {
   const open = resumable(t);
-  const first = await open(undefined);
+  const first = await open();
   await first.session.prompt("Begin.");
   await first.session.reload();
   assert.deepEqual(first.on(), OURS, "reloaded");
-  assert.deepEqual((await open(undefined)).on(), OURS, "resumed");
-  assert.deepEqual((await open(["-decision_ask"])).on(), ["decision_close", "decision_interpret"], "taken away");
+  assert.deepEqual((await open()).on(), OURS, "resumed");
+  assert.deepEqual(
+    (await open({ tools: ["-decision_ask"] })).on(),
+    ["decision_close", "decision_interpret"],
+    "taken away",
+  );
 });
 
 test("a session that began without this package gets its tools", async (t) => {
   const open = resumable(t);
-  const first = await open(undefined, []);
+  const first = await open({}, []);
   await first.session.prompt("Begin.");
-  assert.deepEqual((await open(undefined)).on(), OURS);
+  assert.deepEqual((await open()).on(), OURS);
 });
+
+/** A tool that Pi loads the normal way. In every way to start Pi, ours has to be on or off exactly like this one. */
+const TWIN = "twin";
+
+/** @type {Record<string, {tools?: string[], noTools?: "builtin", excludeTools?: string[]}>} */
+const WAYS = {
+  "as usual": {},
+  "both taken away": { tools: ["-decision_ask", `-${TWIN}`] },
+  "only these tools": { tools: ["read", "decision_ask", TWIN] },
+  "both excluded": { excludeTools: ["decision_ask", TWIN] },
+  "no built-in tools": { noTools: "builtin" },
+  "no built-in tools, and both named": { noTools: "builtin", tools: ["+decision_ask", `+${TWIN}`] },
+  "no built-in tools but one": { noTools: "builtin", tools: ["+read"] },
+};
+
+for (const cli of [true, false])
+  test(`a resumed tool is on or off like one that Pi loads normally, ${cli ? "in Pi itself" : "in a program that embeds Pi"}`, async (t) => {
+    const argv = [...process.argv];
+    t.after(() => (process.argv = argv));
+    /** @type {string[]} */
+    const other = [];
+    for (const [began, first] of Object.entries(WAYS).filter(
+      ([, how]) => !how.excludeTools && !how.tools?.includes(`-${TWIN}`),
+    ))
+      for (const off of [false, true])
+        for (const [resumed, again] of Object.entries(WAYS)) {
+          const open = resumable(t);
+          const start = async (/** @type {typeof first} */ how) => {
+            process.argv = cli
+              ? [
+                  ...argv,
+                  ...(how.noTools ? ["--no-builtin-tools"] : []),
+                  ...(how.tools ? ["--tools", how.tools.join(",")] : []),
+                ]
+              : argv;
+            const { session } = await open(how, [loading([TWIN]), decisions]);
+            const both = () => {
+              const names = session.getActiveToolNames();
+              return { ours: names.includes("decision_ask"), twin: names.includes(TWIN) };
+            };
+            return { session, both };
+          };
+          const one = await start(first);
+          await one.session.prompt("Begin.");
+          if (off) {
+            one.session.setActiveToolsByName(
+              one.session.getActiveToolNames().filter((name) => !["decision_ask", TWIN].includes(name)),
+            );
+            await one.session.prompt("Go on.");
+          }
+          const two = await start(again);
+          const at = `${began} -> ${off ? "off -> " : ""}${resumed}`;
+          const { ours, twin } = two.both();
+          if (ours !== twin) other.push(`${at}: ours ${ours ? "on" : "off"}`);
+          await two.session.reload();
+          // A reload changes nothing here. Pi turns a normally loaded tool on again, also one that was off.
+          if (two.both().ours !== ours) other.push(`${at}, reloaded: ours ${ours ? "off" : "on"}`);
+        }
+    // A program that embeds Pi can leave out the built-in tools without a flag that we could read. There, a tool that was
+    // off stays off, and these cases differ from Pi.
+    const embedded = [
+      "as usual -> no built-in tools but one: ours off",
+      "only these tools -> no built-in tools but one: ours off",
+      "no built-in tools -> both taken away: ours on",
+      "no built-in tools, and both named -> both taken away: ours on",
+      "no built-in tools but one -> no built-in tools but one: ours off",
+    ];
+    assert.deepEqual(
+      other.filter((line) => cli || !line.includes("-> off ->")),
+      cli ? [] : embedded,
+    );
+  });
