@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A decision is filed under the day it was for you. The `date` in the record and the date in its file name used to be the day in world time (UTC), so an answer given in the evening in America carried the date of the next day. `answered_at` still holds the exact time. Records that exist stay as they are.
 - A tool of pi-decisions that you switch off before your first message stays off after `/reload` and when you resume the session. Before, it came back on.
 - pi-decisions no longer reads the words of a message after `--` as options of Pi. Before, `pi -c -- --no-builtin-tools` could turn on a tool of pi-decisions that you had switched off.
 - `script/setup --answers FILE` names the fields it does not know. When the file has no `choice`, it says that choice 1 applies.

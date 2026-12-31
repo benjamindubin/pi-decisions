@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { FilingError, payload, writeFolder } from "../../lib/backend.mjs";
 import { main } from "../../lib/cli.mjs";
-import { fileName, recordDate } from "../../lib/record.mjs";
+import { fileName, readFront, recordDate, renderRecord } from "../../lib/record.mjs";
 import { tempDir } from "../helpers/fixtures.mjs";
 
 const SAFE = /^(\d{4}-\d{2}-\d{2}|undated)-[a-z0-9-]+-dec-[0-9a-f]{12}\.md$/;
@@ -56,8 +56,10 @@ for (const timestamp of ["../escaped", "../../../../tmp/x", "/etc/x", "2026-11-0
 }
 
 test("a valid timestamp still names the record by its date", () => {
-  const name = fileName({ id: "dec-abcdefabcdef", answeredAt: "2026-11-09T15:00:00Z", title: "Ship it" });
-  assert.equal(name, "2026-11-09-ship-it-dec-abcdefabcdef.md");
+  inZone("UTC", () => {
+    const name = fileName({ id: "dec-abcdefabcdef", answeredAt: "2026-11-09T15:00:00Z", title: "Ship it" });
+    assert.equal(name, "2026-11-09-ship-it-dec-abcdefabcdef.md");
+  });
 });
 
 test("a title or question with path characters becomes a plain slug", () => {
@@ -109,6 +111,49 @@ test("only a real calendar date names a record; an impossible one gives undated"
       at,
     );
   }
-  for (const at of ["2024-02-29T10:00:00Z", "2000-02-29", "2026-12-31T23:59:59.999Z", "2026-01-01"])
-    assert.equal(recordDate(at), at.slice(0, 10), at);
+  inZone("UTC", () => {
+    for (const at of ["2024-02-29T10:00:00Z", "2000-02-29", "2026-12-31T23:59:59.999Z", "2026-01-01"])
+      assert.equal(recordDate(at), at.slice(0, 10), at);
+  });
+});
+
+/** Runs `check` as on a computer in this time zone. @param {string} zone @param {() => void} check */
+function inZone(zone, check) {
+  const { TZ } = process.env;
+  process.env.TZ = zone;
+  try {
+    check();
+  } finally {
+    if (TZ === undefined) delete process.env.TZ;
+    else process.env.TZ = TZ;
+  }
+}
+
+test("a decision is dated by the day it was for the person, and keeps its exact time", () => {
+  // 20:25 on December 30 in New York. World time says that December 31 has begun.
+  const at = "2026-12-31T01:25:46.592Z";
+  const decision = {
+    id: "dec-abcdefabcdef",
+    kind: "typed",
+    answer: "Not yet",
+    note: "",
+    answeredAt: at,
+    title: "Ship it",
+    capturedBy: "pi-decisions",
+  };
+  inZone("America/New_York", () => {
+    assert.equal(fileName(decision), "2026-12-30-ship-it-dec-abcdefabcdef.md");
+    const front = readFront(renderRecord(/** @type {any} */ (decision)));
+    assert.equal(front.date, "2026-12-30");
+    assert.equal(front.answered_at, at);
+  });
+  inZone("Asia/Tokyo", () => assert.equal(recordDate(at), "2026-12-31"));
+  inZone("Asia/Tokyo", () => assert.equal(recordDate("2026-12-30T15:25:00Z"), "2026-12-31"));
+  inZone("America/New_York", () => assert.equal(recordDate("2026-12-30T20:25:00-05:00"), "2026-12-30"));
+});
+
+test("a time without a zone, and a year that a file name cannot hold, keep the date as it is written", () => {
+  inZone("America/New_York", () => assert.equal(recordDate("2026-12-31T01:25:00"), "2026-12-31"));
+  inZone("America/New_York", () => assert.equal(recordDate("2026-12-31"), "2026-12-31"));
+  inZone("Asia/Tokyo", () => assert.equal(recordDate("9999-12-31T23:00:00Z"), "9999-12-31"));
 });

@@ -13,6 +13,9 @@ import {
 } from "../../lib/record.mjs";
 import { question } from "../helpers/fixtures.mjs";
 
+// A record is dated by the day on this computer, so these tests name one time zone for every computer.
+process.env.TZ = "UTC";
+
 const decision = (overrides = {}) => ({
   id: "dec-abcdefabcdef",
   question: question(),
