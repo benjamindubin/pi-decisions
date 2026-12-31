@@ -144,28 +144,6 @@ test("a session with judged messages opens, judges none, and still lists and sho
   assert.match(card, /go with plan B/);
 });
 
-test("the opened card of a record that was moved aside names the place where it is now", async (t) => {
-  const s = session();
-  settingsOf(s, { backend: { kind: "cwd" } });
-  s.entries.push(...earlierPiSession(s.cwd));
-  const f = instance(s, { reason: "resume" });
-  t.after(() => f.stop());
-  const plain = (/** @type {any} */ _style, /** @type {any} */ text) => text;
-  const place = (/** @type {string} */ typed) => {
-    const entry = s.entries.find((/** @type {any} */ e) => e.data?.typed === typed);
-    const card = f.renderers.get("pi-decisions-answer")(
-      entry,
-      { expanded: true },
-      { fg: plain, bold: (/** @type {any} */ x) => x, style: (/** @type {any} */ x) => x },
-    );
-    const { fileName } = entry.data.decisions[0].record;
-    const rows = card.render(400).find((/** @type {string} */ row) => row.includes(fileName));
-    return rows.split("Saved to ")[1].split(" · ")[0].replace(fileName, "");
-  };
-  assert.equal(place("approved"), `${s.cwd}/decisions/removed/`);
-  assert.equal(place("go with plan B"), `${s.cwd}/decisions/`);
-});
-
 test("a judged record whose save failed is filed at the start, with its id and bytes, and the agent is told nothing", async (t) => {
   const s = session();
   settingsOf(s, { backend: { kind: "cwd" } });

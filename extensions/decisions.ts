@@ -300,17 +300,6 @@ export function cameFrom({ source, path }: { source: string; path: string }): st
   return /^npm:(@[\w.-]+\/)?[\w.-]+(@[\w.^~-]+)?$/.test(source) ? source : path;
 }
 
-/** The records that version 1.0.0's /decisions remove moved aside in this session, each with its new place. */
-function movedAside(context: ExtensionContext | undefined): Map<string, string | undefined> {
-  const moved = new Map<string, string | undefined>();
-  for (const entry of context?.sessionManager?.getEntries?.() ?? []) {
-    if (entry.type !== "custom" || entry.customType !== REMOVED_ENTRY) continue;
-    const data = entry.data as { id?: string; location?: string } | undefined;
-    if (data?.id) moved.set(data.id, data.location);
-  }
-  return moved;
-}
-
 /** What the ask tool returns: the question is open, the answer comes as a message, and what to do meanwhile. */
 function askedText(formId: string, duplicate = false): string {
   const open = duplicate ? agentText("alreadyOpen", { formId }) : agentText("asked", { formId });
@@ -1711,15 +1700,11 @@ export default function decisions(pi: ExtensionAPI) {
       clickedOpen.set(id, { open: !isOpen(), global: options.expanded });
       return { handled: true as const };
     };
-    // Only a record that the decision model of version 1.0.0 filed could be moved aside.
-    const moved = data.judged ? movedAside(ctx) : undefined;
     // The filing state is read at each draw, so the card changes from "Filing" to the receipt when the save ends.
     return card(toggle, (width) => {
       const filingFor = (questionId: string | null) => {
         const d = data.decisions.find((x) => x.questionId === questionId);
-        const filing = d ? (desk.byDecision.get(d.id)?.filing ?? null) : null;
-        const location = d && moved?.get(d.id);
-        return filing?.ok && location ? { ...filing, location } : filing;
+        return d ? (desk.byDecision.get(d.id)?.filing ?? null) : null;
       };
       // A late answer's card shows only the questions it answered.
       const questions = data.form
@@ -1983,8 +1968,13 @@ export default function decisions(pi: ExtensionAPI) {
         else context.ui.notify(summary, "error");
         return;
       }
-      // They stay out of the list.
-      const removed = movedAside(context);
+      // The records version 1.0.0's /decisions remove moved aside stay out of the list.
+      const removed = new Set<string>();
+      for (const entry of context.sessionManager?.getEntries?.() ?? []) {
+        if (entry.type !== "custom" || entry.customType !== REMOVED_ENTRY) continue;
+        const id = (entry.data as { id?: string } | undefined)?.id;
+        if (id) removed.add(id);
+      }
       const lines = [...desk.byDecision.values()]
         .filter((d) => !removed.has(d.id))
         .map((d) => listLine(d.id, listedWhere(desk.saveState(d))));
