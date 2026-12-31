@@ -45,7 +45,12 @@ test("decision_ask returns the refusal as text for a question with no question f
     ui,
     isIdle: () => true,
     model: { provider: "example", id: "model-1" },
-    sessionManager: { getEntries: () => [], getSessionId: () => "s-1", getSessionFile: () => null },
+    sessionManager: {
+      getEntries: () => [],
+      getBranch: () => [],
+      getSessionId: () => "s-1",
+      getSessionFile: () => null,
+    },
   };
   const pi = {
     events: bus(),

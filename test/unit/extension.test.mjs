@@ -57,7 +57,12 @@ function fakePi({ mode = "tui" } = {}) {
     ui,
     isIdle: () => true,
     model: { provider: "example", id: "model-1" },
-    sessionManager: { getEntries: () => entries, getSessionId: () => "s-1", getSessionFile: () => null },
+    sessionManager: {
+      getEntries: () => entries,
+      getBranch: () => entries,
+      getSessionId: () => "s-1",
+      getSessionFile: () => null,
+    },
   };
   const pi = {
     events,

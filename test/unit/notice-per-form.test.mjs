@@ -52,6 +52,7 @@ test("two records of one form that fail a second apart give one notice and one m
     },
     sessionManager: {
       getEntries: () => entries,
+      getBranch: () => entries,
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => null,

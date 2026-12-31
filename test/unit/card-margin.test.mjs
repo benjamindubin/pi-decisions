@@ -48,6 +48,7 @@ function fakePi({ settings = () => ({}) } = {}) {
     model: { provider: "example", id: "model-1" },
     sessionManager: {
       getEntries: () => [],
+      getBranch: () => [],
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => null,

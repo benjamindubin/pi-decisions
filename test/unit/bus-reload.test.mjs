@@ -38,6 +38,7 @@ function instance(entries, events, cwd) {
     },
     sessionManager: {
       getEntries: () => entries,
+      getBranch: () => entries,
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => null,

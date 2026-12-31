@@ -105,7 +105,12 @@ function instance(s, { reason = "startup", idle = true } = {}) {
     },
     get sessionManager() {
       live();
-      return { getEntries: () => s.entries, getSessionId: () => "s-1", getSessionFile: () => null };
+      return {
+        getEntries: () => s.entries,
+        getBranch: () => s.entries,
+        getSessionId: () => "s-1",
+        getSessionFile: () => null,
+      };
     },
     isIdle: () => {
       live();

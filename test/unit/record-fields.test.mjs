@@ -64,6 +64,7 @@ function fakePi() {
     },
     sessionManager: {
       getEntries: () => entries,
+      getBranch: () => entries,
       getSessionId: () => "s-1",
       getSessionFile: () => null,
       getLeafId: () => "e-assistant-9",

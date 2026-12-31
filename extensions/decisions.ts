@@ -9,7 +9,12 @@
 // decision_interpret adds an agent's reading of a filed answer in its own marked section. Other packages ask through Pi's event bus (lib/contract.mjs).
 
 import { randomBytes } from "node:crypto";
-import { type ExtensionAPI, type ExtensionContext, SettingsManager } from "@earendil-works/pi-coding-agent";
+import {
+  type ExtensionAPI,
+  type ExtensionContext,
+  type SessionEntry,
+  SettingsManager,
+} from "@earendil-works/pi-coding-agent";
 import { decodeKittyPrintable, isKeyRelease, Key, matchesKey } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
 import { agentText, decideText } from "../lib/agent-text.mjs";
@@ -241,6 +246,17 @@ export function writtenBy(context: {
   const through = known(undefined) ?? (registered?.trim() || undefined);
   const named = through !== undefined && through !== company;
   return `${company ? `${company} ` : ""}${model.id}${named ? ` through ${through}` : ""}`;
+}
+
+/** The tools that this branch of the session has turned on or off at any time. Pi keeps both in its system messages. */
+function knownTools(branch: SessionEntry[]): Set<string> {
+  const names = new Set<string>();
+  for (const entry of branch) {
+    if (entry.type !== "message" || entry.message.role !== "system") continue;
+    for (const { name } of [...(entry.message.toolsAdded ?? []), ...(entry.message.toolsRemoved ?? [])])
+      names.add(name);
+  }
+  return names;
 }
 
 /**
@@ -1295,15 +1311,21 @@ export default function decisions(pi: ExtensionAPI) {
 
   // Pi does not start when two extensions add a tool of the same name while it loads them. So the tools wait for the
   // start of the session, and a name that another package has already stays with that package.
-  const tools: { name: string; register: () => void }[] = [];
+  const tools: { name: string; register: (known: boolean) => void }[] = [];
   const addTool: ExtensionAPI["registerTool"] = (tool) => {
-    tools.push({ name: tool.name, register: () => pi.registerTool(tool) });
+    tools.push({
+      name: tool.name,
+      // Pi turns a late tool on, even one that the person switched off in this session. With defaultActive false, it
+      // turns on a tool that the session knows only when it was on there.
+      register: (known) => pi.registerTool(known ? { ...tool, defaultActive: false } : tool),
+    });
   };
   function addTools(context: ExtensionContext) {
     const waiting = tools.splice(0);
     if (waiting.length === 0) return;
     const taken = pi.getAllTools().filter((other) => waiting.some(({ name }) => name === other.name));
-    for (const tool of waiting) if (!taken.some(({ name }) => name === tool.name)) tool.register();
+    const known = knownTools(context.sessionManager.getBranch());
+    for (const tool of waiting) if (!taken.some(({ name }) => name === tool.name)) tool.register(known.has(tool.name));
     if (taken.length === 0) return;
     const list = (values: string[]) => [...new Set(values)].join(", ");
     context.ui.notify(
