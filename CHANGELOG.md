@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- A tool of pi-decisions that you switch off before your first message stays off after `/reload` and when you resume the session. Before, it came back on.
+- pi-decisions no longer reads the words of a message after `--` as options of Pi. Before, `pi -c -- --no-builtin-tools` could turn on a tool of pi-decisions that you had switched off.
+- `script/setup --answers FILE` names the fields it does not know. When the file has no `choice`, it says that choice 1 applies.
+
 ## [2.0.1] - 2026-12-31
 
 - Pi starts when another package already has a tool named `decision_ask`, `decision_close` or `decision_interpret`. Before, Pi stopped at its start with a message such as `Tool "decision_ask" conflicts`. pi-decisions now leaves out the tools whose names are taken, and the rest of it works. A notice names those tools and the package they come from.

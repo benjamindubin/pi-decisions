@@ -97,6 +97,7 @@ function deriveCodeKeys() {
         keys.push(JSON.stringify(["pi-tool", manifest.name, tool.name]));
       },
       getAllTools: () => [],
+      getActiveTools: () => [],
       on: (/** @type {string} */ name, /** @type {any} */ handler) => {
         if (name === "session_start") startSession = handler;
       },

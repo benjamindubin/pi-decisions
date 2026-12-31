@@ -101,13 +101,13 @@ A `config.json` that is a symbolic link stays a link when setup saves it: setup 
 
 ## Answering setup from a file
 
-`script/setup --answers FILE` reads setup's answer from a JSON file instead of the keyboard, for scripts and automated installs. The file must hold a JSON object, and `claudeCode`, when present, must be `true` or `false`. A relative file name or folder path starts from the folder you run setup in. So does a script given as a relative path with a slash, such as `./save.sh`. A plain name such as `python3` is still found through `PATH`, and the arguments stay as you gave them.
+`script/setup --answers FILE` reads setup's answer from a JSON file instead of the keyboard, for scripts and automated installs. The file must hold a JSON object, and `claudeCode`, when present, must be `true` or `false`. Setup names any field it does not know and goes on without it. A relative file name or folder path starts from the folder you run setup in. So does a script given as a relative path with a slash, such as `./save.sh`. A plain name such as `python3` is still found through `PATH`, and the arguments stay as you gave them.
 
 The file looks like this:
 
 | Field | Value |
 |---|---|
-| `choice` | `"1"`, `"2"` or `"3"`, from the table above. |
+| `choice` | `"1"`, `"2"` or `"3"`, from the table above. Without it, choice 1 applies, and setup says so. |
 | `path` | The folder, for choice 2. A leading `~/`, or `~` alone, means your home folder. |
 | `command` | The script and its arguments, for choice 3: a list, or one string split at spaces. |
 | `claudeCode` | `true` to add the Claude Code hooks and command files. `false` takes back the hooks and command files setup added, as `--restore-claude-code` does. Optional: omitting it never prompts or grants permission for new Claude Code changes. Previously approved files can still be updated. |

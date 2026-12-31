@@ -159,6 +159,8 @@
     "answersUnread": "the answers file {path} could not be read: {error}. Nothing was changed.",
     "answersNotObject": "the answers file {path} must hold a JSON object, such as {\"choice\": \"1\"}. Nothing was changed.",
     "answersClaudeCode": "claudeCode in the answers file {path} must be true or false. Nothing was changed.",
+    "answersUnknown": "The answers file {path} has fields that setup does not know, so they change nothing: {fields}.",
+    "answersNoChoice": "The answers file {path} has no choice, so choice 1 applies: records are saved to ./decisions in the folder you work in.",
     "hooksElsewhere": "Claude Code's hooks are in {path}, and its settings file is now {settings}",
     "nodeGone": "Claude Code's hooks run Node at {node}, which is gone",
     "scriptGone": "Claude Code's hooks run {script}, which is gone",

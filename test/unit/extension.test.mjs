@@ -69,6 +69,7 @@ function fakePi({ mode = "tui" } = {}) {
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
     getAllTools: () => [],
+    getActiveTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: (/** @type {string} */ name, /** @type {string} */ command) => commands.set(name, command),
     appendEntry: (/** @type {any} */ customType, /** @type {any} */ data) =>

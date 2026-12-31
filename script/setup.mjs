@@ -196,8 +196,12 @@ function backendFromStart(answer) {
   return backend;
 }
 
+/** The fields of an answers file, as docs/settings.md lists them. */
+const ANSWER_FIELDS = ["choice", "path", "command", "claudeCode"];
+
 /**
- * The answers in the file the person named, checked before anything changes.
+ * The answers in the file the person named, checked before anything changes. A field setup does not know and a missing
+ * choice are said, because the person may have meant another place for the records.
  * @param {string} file
  */
 function readAnswers(file) {
@@ -211,6 +215,9 @@ function readAnswers(file) {
   if (!isObject(answers)) throw new Stop(msg("setup", "answersNotObject", { path }));
   if (answers.claudeCode !== undefined && typeof answers.claudeCode !== "boolean")
     throw new Stop(msg("setup", "answersClaudeCode", { path }));
+  const unknown = Object.keys(answers).filter((field) => !ANSWER_FIELDS.includes(field));
+  if (unknown.length) say(msg("setup", "answersUnknown", { path, fields: unknown.join(", ") }));
+  if (!String(answers.choice ?? "").trim()) say(msg("setup", "answersNoChoice", { path }));
   return answers;
 }
 

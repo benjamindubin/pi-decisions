@@ -57,6 +57,7 @@ test("decision_ask returns the refusal as text for a question with no question f
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
     getAllTools: () => [],
+    getActiveTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: () => {},
     appendEntry: () => {},
