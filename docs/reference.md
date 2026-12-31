@@ -248,6 +248,8 @@ Note: none
 | `source_*` | Where the answer came from. The list below names each field. |
 | `affects` | The work id, when the question names one. |
 | `vault` | The vault, a named collection of notes, that a decision belongs to when it belongs to no project. A question or `--vault` names it. It is only a label: the record is saved where your settings say. |
+| `date` | The day of the answer on the computer where you gave it. Records from version 2.0.1 and earlier have the day in world time (UTC), which can be the next day in the evening. |
+| `answered_at` | The exact time of the answer, in world time |
 | File name | The date (or `undated`), a short slug of the title and the id, then `.md`. Each part holds only lower-case letters, digits and hyphens. |
 | Quoting | The question, its context, your answer and any interpretation are quoted, and later lines of an option, a header or a note are indented, so no text can read as a heading. |
 | Interpretation | Added at the end under `## Interpretation (agent-written, not the owner's words)`, with the line `Written by <who> at <ISO time>.` above the quoted text. The list below says what `<who>` is. The record before it stays byte for byte, except that its final line breaks become one blank line. |

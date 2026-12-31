@@ -7,7 +7,7 @@ When setup's answer is a script, pi-decisions runs it for each record, with the 
 | `schema` | `"pi-decisions.filing.v1"` |
 | `op` | `"write"` for a new record, `"interpret"` when an agent's interpretation is added to a record already saved |
 | `id` | the decision's id, `dec-` and 12 hexadecimal digits |
-| `fileName` | a suggested file name: the date (or `undated`), a short slug of the question and the id, then `.md`. It holds only lower-case letters, digits and hyphens before `.md`, so it never names a folder. |
+| `fileName` | a suggested file name: the `date` of the record (or `undated`), a short slug of the question and the id, then `.md`. It holds only lower-case letters, digits and hyphens before `.md`, so it never names a folder. |
 | `markdown` | the record, exactly as it should be saved |
 | `bytes` | the size of `markdown` in bytes, as UTF-8 |
 | `sha256` | the SHA-256 of `markdown` |
