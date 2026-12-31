@@ -60,6 +60,7 @@ test("the model can ask a question when a finder hides every callable tool", asy
     sessionManager: SessionManager.inMemory(),
   });
   t.after(() => session.dispose());
+  await session.bindExtensions({});
   await session.prompt("What can you ask?");
   assert.ok(request, "Pi sent a request to the stand-in model");
   assert.deepEqual(request.tools.map((tool) => tool.function.name).sort(), ["decision_ask", "find_tools"]);

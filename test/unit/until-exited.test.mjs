@@ -61,6 +61,20 @@ for (const [what, script, error] of /** @type {[string, string | null, RegExp][]
   });
 }
 
+test("a list of processes longer than Node's default buffer is read to its end", async (t) => {
+  const { pid, dir } = sleeper(t);
+  // One line of two million characters before the real list, as on a computer that runs many long commands.
+  const long = `/usr/bin/awk 'BEGIN { printf "%2000000s\\n", "" }'`;
+  writeFileSync(join(dir, "ps"), `#!/bin/sh\ncase "$*" in *-A*) ${long} ;; esac\nexec /bin/ps "$@"\n`);
+  chmodSync(join(dir, "ps"), 0o755);
+  const path = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = path;
+  });
+  process.env.PATH = dir;
+  await assert.rejects(untilExited({ pids: [pid], groups: [] }, 100), /sleep|node/);
+});
+
 for (const [what, ids] of /** @type {[string, { pids: number[], groups: number[] }][]} */ ([
   ["group 0", { pids: [], groups: [0] }],
   ["group 1", { pids: [], groups: [1] }],

@@ -109,6 +109,7 @@
     "answerAfterStop": "pi-decisions: your answer is in the conversation. The agent was stopped, so it reads the answer on its next turn.",
     "decisionAfterStop": "pi-decisions: your decision is in the conversation. The agent was stopped, so it reads it on its next turn.",
     "explainAfterStop": "pi-decisions: your request to explain the question is in the conversation. The agent was stopped, so it explains on its next turn. The question stays set aside.",
+    "toolsTaken": "pi-decisions: these tools of pi-decisions are off, because your Pi already has tools with these names: {tools}. They come from {from}. To use the ones of pi-decisions, remove that package and start Pi again.",
     "settingsProblem": "pi-decisions: {problem}. Fix the settings file and run /reload.",
     "panelProblem": "pi-decisions: {problem}. The default limit is {limit}. Fix the settings file. The corrected limit applies to the next question.",
     "noSuchQuestion": "There is no question {n} waiting for an answer. /decisions lists the questions waiting, numbered.",

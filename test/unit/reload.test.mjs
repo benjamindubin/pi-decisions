@@ -132,6 +132,7 @@ function instance(s, { reason = "startup", idle = true } = {}) {
     },
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
+    getAllTools: () => [],
     registerEntryRenderer: () => {},
     registerCommand: () => {},
     appendEntry: (/** @type {any} */ customType, /** @type {any} */ data) => {

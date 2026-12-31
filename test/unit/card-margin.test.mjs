@@ -57,6 +57,7 @@ function fakePi({ settings = () => ({}) } = {}) {
     events,
     on: (/** @type {string} */ name, /** @type {any} */ handler) => handlers.set(name, handler),
     registerTool: (/** @type {any} */ tool) => tools.set(tool.name, tool),
+    getAllTools: () => [],
     registerEntryRenderer: (/** @type {string} */ type, /** @type {any} */ render) => renderers.set(type, render),
     registerCommand: () => {},
     appendEntry: () => {},

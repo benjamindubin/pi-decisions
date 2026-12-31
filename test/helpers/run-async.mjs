@@ -125,7 +125,8 @@ function ownGroup() {
  * @param {string[]} args
  */
 function psOutput(args) {
-  const ps = spawnSync("ps", args, { encoding: "utf8" });
+  // The list holds every command in full, which on a busy computer is more than Node's default of 1 MiB.
+  const ps = spawnSync("ps", args, { encoding: "utf8", maxBuffer: Number.POSITIVE_INFINITY });
   if (ps.error) throw new Error(`ps could not be run: ${ps.error.message}`);
   if (ps.signal) throw new Error(`ps was ended by ${ps.signal}`);
   if (ps.status !== 0) throw new Error(`ps exited with status ${ps.status}: ${(ps.stderr ?? "").trim()}`);

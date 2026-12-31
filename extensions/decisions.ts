@@ -243,6 +243,14 @@ export function writtenBy(context: {
   return `${company ? `${company} ` : ""}${model.id}${named ? ` through ${through}` : ""}`;
 }
 
+/**
+ * Where another package's tool comes from. The address of a package can hold a password, so only a plain npm name is
+ * shown as Pi lists it, and the file's path otherwise.
+ */
+export function cameFrom({ source, path }: { source: string; path: string }): string {
+  return /^npm:(@[\w.-]+\/)?[\w.-]+(@[\w.^~-]+)?$/.test(source) ? source : path;
+}
+
 /** What the ask tool returns: the question is open, the answer comes as a message, and what to do meanwhile. */
 function askedText(formId: string, duplicate = false): string {
   const open = duplicate ? agentText("alreadyOpen", { formId }) : agentText("asked", { formId });
@@ -1285,9 +1293,32 @@ export default function decisions(pi: ExtensionAPI) {
     ctx?.ui.notify(text, "warning");
   }
 
+  // Pi does not start when two extensions add a tool of the same name while it loads them. So the tools wait for the
+  // start of the session, and a name that another package has already stays with that package.
+  const tools: { name: string; register: () => void }[] = [];
+  const addTool: ExtensionAPI["registerTool"] = (tool) => {
+    tools.push({ name: tool.name, register: () => pi.registerTool(tool) });
+  };
+  function addTools(context: ExtensionContext) {
+    const waiting = tools.splice(0);
+    if (waiting.length === 0) return;
+    const taken = pi.getAllTools().filter((other) => waiting.some(({ name }) => name === other.name));
+    for (const tool of waiting) if (!taken.some(({ name }) => name === tool.name)) tool.register();
+    if (taken.length === 0) return;
+    const list = (values: string[]) => [...new Set(values)].join(", ");
+    context.ui.notify(
+      msg("pi", "toolsTaken", {
+        tools: list(taken.map(({ name }) => name)),
+        from: list(taken.map(({ sourceInfo }) => cameFrom(sourceInfo))),
+      }),
+      "warning",
+    );
+  }
+
   let stopReopenKey: (() => void) | undefined;
   pi.on("session_start", (_event, context) => {
     ctx = context;
+    addTools(context);
     cwd = context.cwd;
     // alt+d brings back a decision set aside; with none waiting, the key goes on to the editor unchanged.
     stopReopenKey?.();
@@ -1669,7 +1700,7 @@ export default function decisions(pi: ExtensionAPI) {
     return card(toggle, (width) => renderInfoStrip(theme, data.text as string, width, isOpen(), outputPad()));
   });
 
-  pi.registerTool({
+  addTool({
     name: "decision_ask",
     exposure: "model-only",
     label: "Ask the person",
@@ -1745,7 +1776,7 @@ export default function decisions(pi: ExtensionAPI) {
     renderResult: () => empty,
   });
 
-  pi.registerTool({
+  addTool({
     name: "decision_close",
     label: "Close a settled question",
     description:
@@ -1796,7 +1827,7 @@ export default function decisions(pi: ExtensionAPI) {
     renderResult: () => empty,
   });
 
-  pi.registerTool({
+  addTool({
     name: "decision_interpret",
     label: "Add your reading of a decision",
     description:

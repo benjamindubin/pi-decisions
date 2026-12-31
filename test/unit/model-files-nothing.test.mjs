@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import load from "../../extensions/decisions.ts";
-import { bus } from "../helpers/fixtures.mjs";
+import { bus, emptySession } from "../helpers/fixtures.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (/** @type {string} */ file) => readFileSync(join(repo, file), "utf8");
@@ -56,11 +56,21 @@ function literals(code) {
 function tools() {
   /** @type {any[]} */
   const registered = [];
+  /** @type {any} */
+  let startSession;
   const pi = new Proxy(
-    { events: bus(), registerTool: (/** @type {any} */ tool) => registered.push(tool) },
+    {
+      events: bus(),
+      registerTool: (/** @type {any} */ tool) => registered.push(tool),
+      getAllTools: () => [],
+      on: (/** @type {string} */ name, /** @type {any} */ handler) => {
+        if (name === "session_start") startSession = handler;
+      },
+    },
     { get: (target, key) => (key in target ? target[/** @type {keyof typeof target} */ (key)] : () => {}) },
   );
   load(/** @type {any} */ (pi));
+  startSession({}, emptySession());
   return registered;
 }
 

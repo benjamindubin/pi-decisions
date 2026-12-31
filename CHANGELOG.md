@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.0.1] - 2026-12-31
+
+- Pi starts when another package already has a tool named `decision_ask`, `decision_close` or `decision_interpret`. Before, Pi stopped at its start with a message such as `Tool "decision_ask" conflicts`. pi-decisions now leaves out the tools whose names are taken, and the rest of it works. A notice names those tools and the package they come from.
+
 ## [2.0.0] - 2026-12-30
 
 **After this update, quit Pi and start it again.** `/reload` is not enough: the question panel is missing until you restart. Open questions and answers stay in the session.

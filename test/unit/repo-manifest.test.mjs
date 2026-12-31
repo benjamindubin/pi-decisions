@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import load from "../../extensions/decisions.ts";
 import { COMMANDS, optionsOf } from "../../lib/commands.mjs";
-import { bus } from "../helpers/fixtures.mjs";
+import { bus, emptySession } from "../helpers/fixtures.mjs";
 
 const manifest = JSON.parse(readFileSync(new URL("../../repo.json", import.meta.url), "utf8"));
 const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
@@ -88,11 +88,17 @@ function deriveCodeKeys() {
     }
   }
   const events = bus();
+  /** @type {any} */
+  let startSession;
   const pi = new Proxy(
     {
       events,
       registerTool: (/** @type {any} */ tool) => {
         keys.push(JSON.stringify(["pi-tool", manifest.name, tool.name]));
+      },
+      getAllTools: () => [],
+      on: (/** @type {string} */ name, /** @type {any} */ handler) => {
+        if (name === "session_start") startSession = handler;
       },
       registerCommand: (/** @type {string} */ name) => {
         keys.push(JSON.stringify(["slash-command", manifest.name, `/${name}`]));
@@ -101,6 +107,7 @@ function deriveCodeKeys() {
     { get: (target, key) => (key in target ? target[/** @type {keyof typeof target} */ (key)] : () => {}) },
   );
   load(/** @type {any} */ (pi));
+  startSession({}, emptySession());
   return keys.sort();
 }
 
