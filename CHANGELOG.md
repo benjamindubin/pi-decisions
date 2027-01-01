@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The agent is told that what you asked for is already permission for exactly that, also when it is to happen later. It asks when something is unclear or has changed since. Before, a session could ask again for a step that you had already requested.
 - A decision is filed under the day it was for you. The `date` in the record and the date in its file name used to be the day in world time (UTC), so an answer given in the evening in America carried the date of the next day. `answered_at` still holds the exact time. Records that exist stay as they are.
 - A tool of pi-decisions that you switch off before your first message stays off after `/reload` and when you resume the session. Before, it came back on.
 - pi-decisions no longer reads the words of a message after `--` as options of Pi. Before, `pi -c -- --no-builtin-tools` could turn on a tool of pi-decisions that you had switched off.
