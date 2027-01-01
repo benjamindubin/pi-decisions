@@ -20,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { answerPrompt, deliver, leave, onPrompt, stateFolder, take } from "../../lib/claude-hook.mjs";
 import { readFront } from "../../lib/record.mjs";
 import { tempDir, untilExit } from "../helpers/fixtures.mjs";
+import { savingBackend } from "../helpers/saving-backend.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const HOOK = join(repo, "lib", "claude-hook.mjs");
@@ -128,6 +129,21 @@ test("/decide files the words verbatim, blocks the prompt with where it went, an
   );
   assert.match(next.hookSpecificOutput.additionalContext, /You do not need to file it\.$/);
   assert.equal(await run(t, "user-prompt-submit", promptEvent(h, "and again", "p-3"), h.env), null, "told once");
+});
+
+test("/decide passes on what the backend says about the saved record, to the person and to the agent", async (t) => {
+  const h = home(t);
+  const env = { ...h.env, PI_DECISIONS_CONFIG: savingBackend(h.dir, "It has no project yet.") };
+  const out = await run(t, "user-prompt-submit", promptEvent(h, "/decide keep the cache", "p-1"), env);
+  assert.match(
+    out.reason,
+    /^Filed as dec-[0-9a-f]{12}: .*\. It has no project yet\. The agent is told with your next message\.$/,
+  );
+  const next = await run(t, "user-prompt-submit", promptEvent(h, "carry on", "p-2"), env);
+  assert.match(
+    next.hookSpecificOutput.additionalContext,
+    /You do not need to file it\.\n\nFor your information, .*\ndec-[0-9a-f]{12}: It has no project yet\.$/,
+  );
 });
 
 test("/answer files the words with the assistant's last message as the question it answers", async (t) => {

@@ -22,6 +22,7 @@ The script saves `markdown` byte for byte, reads it back, and prints one line of
 It exits 0 when the record is saved, and any other code when it is not.
 
 - `bytes` and `sha256` describe what the script read back after writing, not what it received. pi-decisions compares them with what it sent. A missing receipt, an empty record, or a size or SHA-256 that differs is reported as not filed.
+- The receipt can have one more field, `notice`: a text about the saved record, such as "It has no project yet". pi-decisions passes it to the agent at once, and wakes an agent that is idle. The message first says that the record is filed and that the agent need not file it. In Claude Code, you see it in the reply to your command, and the agent reads it on its next turn. `pi-decisions file-transcript` prints it in the receipt. The record counts as filed.
 - Saving the same `id` with the same bytes again must change nothing and return the same receipt, because pi-decisions files an unfiled answer again when Pi restarts.
 - For `"interpret"`, the script replaces the saved record. The new record is the old one, byte for byte up to its final line breaks, then a blank line and the interpretation section. Only the line breaks at the very end of the old record are replaced.
 - A script that runs longer than its time limit is stopped, and that attempt counts as failed. [Settings](settings.md) gives the limit and how to change it.
