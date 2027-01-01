@@ -525,10 +525,22 @@ export default function decisions(pi: ExtensionAPI) {
       // The person and the model hear once per answered form, when the last of its records has its final outcome.
       // Answers filed again at a start are told together, once, by the start itself.
       if ((item as { recovered?: boolean }).recovered || !item.decisions.every((d) => d.filing)) return;
+      tellNotices(item.decisions.filter((d) => d.op !== "interpret"));
       const failed = item.decisions.filter((d) => d.filing && !d.filing.ok);
       if (failed.length) tellNotFiled(failed.map((d) => ({ id: d.id, error: String(d.filing.error) })));
     },
   });
+
+  /** Tells the model now what the program that saved a record says about it, such as that it has no project yet. */
+  function tellNotices(decisions: { id: string; filing: { ok: boolean; notice?: string } | null }[]) {
+    const told = decisions.filter((d) => d.filing?.ok && d.filing.notice);
+    if (told.length === 0) return;
+    const list = told.map((d) => `${d.id}: ${d.filing?.notice}`).join("\n");
+    const text = agentText(told.length > 1 ? "filedMany" : "filedOne") + agentText("backendSays", { list });
+    toModel("notice", "pi-decisions-notice", text, {
+      decisionIds: told.map((d) => d.id),
+    });
+  }
 
   /** One notice, after the retries, for the records of one form that still were not filed. */
   function tellNotFiled(failed: { id: string; error: string }[], tellModel = true) {
@@ -964,6 +976,7 @@ export default function decisions(pi: ExtensionAPI) {
     answer: msg("pi", "answerAfterStop"),
     decision: msg("pi", "decisionAfterStop"),
     explain: msg("pi", "explainAfterStop"),
+    notice: msg("pi", "noticeAfterStop"),
   } as const;
 
   /** Whether Pi has written the message into the session: the model has it. */
@@ -1405,6 +1418,7 @@ export default function decisions(pi: ExtensionAPI) {
         }),
     );
     Promise.all(settled).then(() => {
+      tellNotices(retried);
       const failed = retried.filter((d) => d.filing && !d.filing.ok);
       // Version 1.0.0's decision model filed records too, and the agent was told nothing of those.
       const byModel = (d: (typeof failed)[number]) => d.record?.front?.filed_by === "decision model";

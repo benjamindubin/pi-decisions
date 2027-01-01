@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The agent learns at once when your answer was saved but has no project yet. A script backend can say so in the new receipt field `notice`, and agent-projects does when a form named a vault or project that it does not know. Before, such an answer waited in an inbox, and nobody was told.
 - The agent is told that what you asked for is already permission for exactly that, also when it is to happen later. It asks when something is unclear or has changed since. When you ask for a part only, such as the draft of an email, it does that part and asks whether to do the rest. Before, a session could ask again for a step that you had already requested.
 - A decision is filed under the day it was for you. The `date` in the record and the date in its file name used to be the day in world time (UTC), so an answer given in the evening in America carried the date of the next day. `answered_at` still holds the exact time. Records that exist stay as they are.
 - A tool of pi-decisions that you switch off before your first message stays off after `/reload` and when you resume the session. Before, it came back on.

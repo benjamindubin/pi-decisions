@@ -134,6 +134,9 @@ test("an empty save, a size or SHA-256 that differs, a wrong id or a missing fie
     sha256: sent.sha256,
   };
   assert.deepEqual(checkReceipt(good, sent), good);
+  const noticed = { ...good, notice: "It has no project yet." };
+  assert.deepEqual(checkReceipt({ ...noticed, notice: " It has no project yet.\n" }, sent), noticed);
+  for (const notice of ["", "  ", 7, null]) assert.deepEqual(checkReceipt({ ...good, notice }, sent), good);
   assert.throws(() => checkReceipt({ ...good, bytes: 0 }, sent), /empty record/);
   assert.throws(() => checkReceipt({ ...good, bytes: sent.bytes - 1 }, sent), /bytes, but/);
   assert.throws(() => checkReceipt({ ...good, sha256: "0".repeat(64) }, sent), /SHA-256 differs/);
