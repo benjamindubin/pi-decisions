@@ -720,6 +720,7 @@ function problems() {
   if (config.problem) found.push(config.problem);
   if (config.quitProblem) found.push(config.quitProblem);
   if (config.panelProblem) found.push(config.panelProblem);
+  if (config.linkProblem) found.push(config.linkProblem);
   if (!piInstalled()) found.push(msg("setup", "piMissing"));
   else {
     const listed = piListed();

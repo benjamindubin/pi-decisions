@@ -32,6 +32,20 @@ A `maxQuestionLength` setting that is not a whole number of 1 or more uses the d
 
 If the setting becomes invalid during a session, the next question uses the default without a new warning. Once corrected, the new limit applies to the next question without a reload.
 
+## Links between decisions
+
+| Setting | What it does | Default |
+|---|---|---|
+| `linkCommand` | The command that links a new decision to an older one in the program that keeps your records. The agent is told it after an answer in your own words. | `null` |
+
+Write the command as the agent should see it, with names for what it fills in. pi-decisions does not run it. With [agent-projects](https://github.com/benjamindubin/agent-projects), use:
+
+```json
+"linkCommand": "project decision link NEWER OLDER [--part 'WHAT IS NO LONGER VALID']"
+```
+
+A `linkCommand` setting that is not text or `null` counts as not set. Pi warns at each session start, and `script/setup --check` reports it.
+
 ## Quitting Pi
 
 | Setting | What it does | Default |

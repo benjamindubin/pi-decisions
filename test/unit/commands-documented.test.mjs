@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import load, { REOPEN_KEY } from "../../extensions/decisions.ts";
 import { innerWidth, visibleWidth } from "../../lib/card.mjs";
 import { COMMANDS, KEYS, keyHints } from "../../lib/commands.mjs";
-import { PANEL_DEFAULTS, QUIT_DEFAULTS } from "../../lib/config.mjs";
+import { LINK_DEFAULTS, PANEL_DEFAULTS, QUIT_DEFAULTS } from "../../lib/config.mjs";
 import { bus } from "../helpers/fixtures.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -200,11 +200,12 @@ test("every key row fits on one row of the panel at 80 columns, with Pi's defaul
       }
 });
 
-test("the documented panel and quit settings match their code tables and defaults", () => {
+test("the documented panel, link and quit settings match their code tables and defaults", () => {
   const settings = read("docs/settings.md");
   /** @type {[string, Record<string, unknown>][]} */
   const tables = [
     ["The panel", PANEL_DEFAULTS],
+    ["Links between decisions", LINK_DEFAULTS],
     ["Quitting Pi", QUIT_DEFAULTS],
   ];
   for (const [heading, defaults] of tables) {

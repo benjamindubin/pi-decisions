@@ -131,6 +131,20 @@ test("/decide files the words verbatim, blocks the prompt with where it went, an
   assert.equal(await run(t, "user-prompt-submit", promptEvent(h, "and again", "p-3"), h.env), null, "told once");
 });
 
+test("/decide and /answer tell the agent the command that links two decisions, when the settings name one", async (t) => {
+  for (const linkCommand of ["records link NEWER OLDER", null]) {
+    const h = home(t, { linkCommand });
+    write(h.transcript, [assistant("Which cache?")]);
+    for (const [n, command] of ["/decide", "/answer"].entries()) {
+      await run(t, "user-prompt-submit", promptEvent(h, `${command} keep the cache`, `p-${n}`), h.env);
+      const next = await run(t, "user-prompt-submit", promptEvent(h, "go on", `q-${n}`), h.env);
+      const told = next?.hookSpecificOutput?.additionalContext ?? "";
+      assert.match(told, /in their words: "keep the cache"/);
+      assert.equal(told.includes("records link NEWER OLDER"), linkCommand !== null, `${command}: ${told}`);
+    }
+  }
+});
+
 test("/decide passes on what the backend says about the saved record, to the person and to the agent", async (t) => {
   const h = home(t);
   const env = { ...h.env, PI_DECISIONS_CONFIG: savingBackend(h.dir, "It has no project yet.") };

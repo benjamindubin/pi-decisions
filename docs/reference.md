@@ -39,6 +39,7 @@ A session that is open in Pi shows the form until it reloads or starts again. If
 | Questions | One to four, each at most 500 characters by default. `maxQuestionLength` in the settings changes that limit. With more than one question, a review page after the last shows every question and answer whole before you submit. |
 | Header | An optional tab label. One longer than 12 Unicode code points is cut to fit and ends in "…". |
 | Options | Two to four per question, with the recommended one marked. Each label is at most 200 characters, each description at most 500 characters, and each preview at most 8 KiB. |
+| Older decisions | An option can name the older decisions that it would change. A line under the option says so, such as "Replaces your decision of November 24, 2026: keep the cache on disk". See [Links to older decisions](#links-to-older-decisions). |
 | Context | Optional background shown whole above the choices, and again when you open the answered card. |
 | Rows of its own | Each question ends with "Type your own answer", "Explain" and "Chat about this instead". Nothing is filed for Explain or a chat. |
 | Explain | Sets the question aside and asks the agent to explain what it asks, why now, and what each option changes. The request includes the complete background, option descriptions and recommendation. See [Explain](#explain). |
@@ -198,6 +199,22 @@ A failed save keeps the record, exactly as it was sent, in `unfiled/<id>.json` i
 `/decide` and `/answer` try their save once, because Claude Code holds your prompt until the hook replies. Pi tries twice more.
 
 `/decisions retry` claims each kept file by renaming it before the save. When two retries run at once, each record goes to the one whose rename succeeded, so it is filed once. A claim left by a retry whose process has ended is filed by the next retry. A retry that fails gives the file its name back in one step, so a retry stopped at any point leaves one copy. If two copies of a record are there all the same, `/decisions` lists it once, and a retry files it once and removes both.
+
+## Links to older decisions
+
+When you pick an option that names older decisions, the new record gets these front matter lines. A record without a link has none of them. The older records stay as they are.
+
+| Field | What it holds |
+|---|---|
+| `supersedes` | The ids of the decisions that the new one replaces |
+| `amends` | The ids of the decisions that it changes in part |
+| `amends_no_longer_valid` | For each id in `amends`, in the same order, what is no longer valid |
+
+On a question that allows several choices, the record gets the links of every option you picked. An older decision stands there once, and as replaced when one of the options replaces it.
+
+Words of your own save no link, also beside picked options or after `/answer` and `/decide`. The agent is told so when the question had links. With [`linkCommand`](settings.md#links-between-decisions) in the settings, the agent is also asked to link the decisions itself and to tell you in one line what it linked.
+
+pi-decisions writes the links and does not check that the older decisions exist. What a search does with them is up to the program that keeps your records.
 
 ## The record
 
