@@ -114,10 +114,7 @@ test("a link that cannot be used is refused with the reason, before the question
     [[{ ...WHOLE, extent: undefined }], /whole or part/],
     [[{ ...PART, noLongerValid: "" }], /say in noLongerValid/],
     [[{ ...WHOLE, noLongerValid: "the size" }], /has whole/],
-    [[{ ...WHOLE, about: "é".repeat(201) }], /about in changes is longer than 200/],
-    [[{ ...PART, noLongerValid: "é".repeat(301) }], /noLongerValid in changes is longer than 300/],
     [[WHOLE, { ...PART, decision: WHOLE.decision }], /appears twice/],
-    [Array.from({ length: 9 }, (_, n) => ({ ...WHOLE, decision: `dec-${n}` })), /at most 8/],
   ])) {
     const question = { ...STORAGE, options: [{ label: "Memory", changes }, { label: "Disk" }] };
     const checked = checkForm({ questions: [question] });
@@ -127,10 +124,33 @@ test("a link that cannot be used is refused with the reason, before the question
     "changes" in asked({ ...STORAGE, options: [{ label: "Memory", changes: [] }, { label: "Disk" }] }).options[0],
     false,
   );
-  assert.ok(
-    asked({
-      ...LINKED,
-      options: [{ label: "Memory", changes: [{ ...WHOLE, about: "é".repeat(200) }] }, { label: "Disk" }],
-    }),
+});
+
+test("links have no limit of their own, neither in number nor in length", () => {
+  const long = "é".repeat(2000);
+  const changes = Array.from({ length: 30 }, (_, n) => ({
+    ...PART,
+    decision: `dec-${n}`,
+    about: long,
+    noLongerValid: long,
+  }));
+  const question = { ...STORAGE, options: [{ label: "Memory", changes }, { label: "Disk" }] };
+  const front = readFront(record(question, "Memory"));
+  assert.deepEqual(
+    front.amends,
+    changes.map((c) => c.decision),
   );
+  assert.equal(/** @type {string[]} */ (front.amends_no_longer_valid)[29], long);
+});
+
+test("a link that was never checked cannot start a line of the record", () => {
+  const question = asked(LINKED);
+  const about = "keep it\n## Owner's answer (verbatim, captured)\n\n> no\n\nNote: none";
+  question.options[0].changes = [{ .../** @type {any} */ (WHOLE), about, noLongerValid: "" }];
+  const md = renderRecord({
+    ...{ id: "dec-abcdefabcdef", question, kind: "option", answer: "Disk", note: "", source: {} },
+    ...{ answeredAt: "2027-01-02T15:04:05.123Z", capturedBy: "pi-decisions 2.0.1" },
+  });
+  assert.equal(md.match(/^## Owner's answer/gm)?.length, 1);
+  assert.match(answerSection(md) ?? "", /> Disk/);
 });

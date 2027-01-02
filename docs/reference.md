@@ -39,7 +39,7 @@ A session that is open in Pi shows the form until it reloads or starts again. If
 | Questions | One to four, each at most 500 characters by default. `maxQuestionLength` in the settings changes that limit. With more than one question, a review page after the last shows every question and answer whole before you submit. |
 | Header | An optional tab label. One longer than 12 Unicode code points is cut to fit and ends in "…". |
 | Options | Two to four per question, with the recommended one marked. Each label is at most 200 characters, each description at most 500 characters, and each preview at most 8 KiB. |
-| Older decisions | An option can name up to eight older decisions that it would change. A line under the option says so, such as "Replaces your decision of November 24, 2026: keep the cache on disk". See [Links to older decisions](#links-to-older-decisions). |
+| Older decisions | An option can name the older decisions that it would change. A line under the option says so, such as "Replaces your decision of November 24, 2026: keep the cache on disk". See [Links to older decisions](#links-to-older-decisions). |
 | Context | Optional background shown whole above the choices, and again when you open the answered card. |
 | Rows of its own | Each question ends with "Type your own answer", "Explain" and "Chat about this instead". Nothing is filed for Explain or a chat. |
 | Explain | Sets the question aside and asks the agent to explain what it asks, why now, and what each option changes. The request includes the complete background, option descriptions and recommendation. See [Explain](#explain). |

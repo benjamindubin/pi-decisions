@@ -97,14 +97,13 @@ const ChangeSchema = Type.Object(
     decision: Type.String({ description: "The id of the older decision" }),
     date: Type.String({ description: "Its day, such as 2026-11-24" }),
     about: Type.String({
-      description:
-        "What it decided, in plain words that make sense to someone who has forgotten it, at most 200 characters",
+      description: "What it decided, in plain words that make sense to someone who has forgotten it. One short phrase",
     }),
     extent: Type.Union([Type.Literal("whole"), Type.Literal("part")], {
       description: "whole when nothing of it stays valid, otherwise part",
     }),
     noLongerValid: Type.Optional(
-      Type.String({ description: "For part: what in it is no longer valid, at most 300 characters" }),
+      Type.String({ description: "For part: what in it is no longer valid, in a few words" }),
     ),
   },
   { additionalProperties: false },
