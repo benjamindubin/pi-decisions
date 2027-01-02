@@ -29,6 +29,7 @@ Emit `decision-request`. `requestId` and `schema` are compared exactly as sent. 
 | `label`, in each option | string, not empty | the choice, at most 200 characters and different from the other labels. Otherwise the request is refused, with the reason naming the rule. |
 | `description`, in each option | string, optional | what the choice changes, at most 500 characters. Longer: refused. Not a string: left out. |
 | `preview`, in each option | string, optional | text the panel shows below the option while it is selected, such as a code sample. The record keeps it. At most 8 KiB of UTF-8. Larger: refused. Not a string: left out. Only spaces and line breaks at its end are removed. |
+| `changes`, in each option | list of objects, optional | up to eight older decisions of the person that picking the option would change. See [Older decisions](#older-decisions). Not a list, or an entry that breaks a rule there: refused, with the reason. |
 | `multiSelect` | boolean, optional | With `true`, the person can choose several options. Any other value: one option. |
 | `recommended` | string, or list of strings | the label of the option you recommend. With `multiSelect: true`, a list can name several. Missing, not one of the labels, or several labels without `multiSelect`: refused. |
 | `context` | string, optional | what the person needs to know. Not a string: left out. |
@@ -144,6 +145,30 @@ When the person answers, emit `decision-form-answer`:
 pi-decisions replies on `decision-form-answer-result` with `{ "schema": "decision-form-answer-result.v1", "formId", "ok", "reason"? }`. After `ok: true`, the question ends as if the person had answered in the panel: the agent gets the answer, the record is filed, and a package that asked gets `decision-answer`. The first answer wins, so one that comes later is refused with `the question is no longer open`. Any other refusal leaves the question open.
 
 Send only what the person chose or typed on your display. Never let an agent, a model or a default fill in an answer.
+
+## Older decisions
+
+An option can name the older decisions that picking it would change:
+
+```json
+{
+  "label": "Memory",
+  "changes": [
+    { "decision": "dec-0123456789ab", "date": "2026-11-24", "about": "keep the cache on disk", "extent": "whole" },
+    { "decision": "dec-ba9876543210", "date": "2025-12-03", "about": "clear the cache every night", "extent": "part", "noLongerValid": "the time of 2 AM" }
+  ]
+}
+```
+
+| Field | Value |
+|---|---|
+| `decision` | The older decision's id, without spaces, at most 200 characters |
+| `date` | Its day, as `YYYY-MM-DD` |
+| `about` | What it decided, at most 200 characters. Write it for someone who has forgotten the decision. |
+| `extent` | `whole` when nothing of it stays valid, otherwise `part` |
+| `noLongerValid` | Required for `part`: what in it is no longer valid, at most 300 characters. Refused for `whole`. |
+
+The panel shows a line for each one under the option, without the id. Another display gets these lines at the end of the option's `description`. When the person picks the option, [the record](reference.md#links-to-older-decisions) names the older decisions. Another option or typed words save none of them.
 
 ## When a message waits for a busy turn
 

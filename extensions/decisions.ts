@@ -17,7 +17,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { decodeKittyPrintable, isKeyRelease, Key, matchesKey } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
-import { agentText, decideText } from "../lib/agent-text.mjs";
+import { agentText, decideText, linksText } from "../lib/agent-text.mjs";
 import { listedWhere, stageableText } from "../lib/backend.mjs";
 import {
   answerCard,
@@ -31,6 +31,7 @@ import {
   startState,
   takesText,
 } from "../lib/card.mjs";
+import { describedWithChanges } from "../lib/changes.mjs";
 import { command, describe, REOPEN_KEY, registeredName, wordsOf } from "../lib/commands.mjs";
 import { CompactionGate } from "../lib/compaction-gate.mjs";
 import { loadConfig } from "../lib/config.mjs";
@@ -91,6 +92,24 @@ const isClick = (event: { type: string; button: string }) =>
 /** The form size limits, with the configured question length applied. */
 const formLimits = () => ({ ...LIMITS, question: loadConfig().maxQuestionLength });
 
+const ChangeSchema = Type.Object(
+  {
+    decision: Type.String({ description: "The id of the older decision" }),
+    date: Type.String({ description: "Its day, such as 2026-11-24" }),
+    about: Type.String({
+      description:
+        "What it decided, in plain words that make sense to someone who has forgotten it, at most 200 characters",
+    }),
+    extent: Type.Union([Type.Literal("whole"), Type.Literal("part")], {
+      description: "whole when nothing of it stays valid, otherwise part",
+    }),
+    noLongerValid: Type.Optional(
+      Type.String({ description: "For part: what in it is no longer valid, at most 300 characters" }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
 const OptionSchema = Type.Object(
   {
     label: Type.String({
@@ -106,6 +125,9 @@ const OptionSchema = Type.Object(
       Type.String({
         description: "Optional example, diff or layout shown under the option while it is selected, at most 8 KiB",
       }),
+    ),
+    changes: Type.Optional(
+      Type.Array(ChangeSchema, { description: "The person's older decisions that picking this option would change" }),
     ),
   },
   { additionalProperties: false },
@@ -348,7 +370,7 @@ export function answerText(form: Form, result: FormResult, decisionIds: string[]
   const filing = decisionIds.length
     ? agentText(decisionIds.length > 1 ? "filingMany" : "filingOne", { ids: decisionIds.join(", ") })
     : "";
-  return `${lines.join("\n")}${filing}`;
+  return `${lines.join("\n")}${filing}${linksText(form, result.answers, loadConfig().linkCommand)}`;
 }
 
 /**
@@ -380,7 +402,10 @@ export function explainText(form: Form, page: number): string {
   const q = form.questions[Math.min(page, form.questions.length - 1)];
   const whose = form.from === "model" ? agentText("yourQuestion") : agentText("askersQuestion", { from: form.from });
   const options = q.options
-    .map((o) => (o.description ? `${JSON.stringify(o.label)} (${o.description})` : JSON.stringify(o.label)))
+    .map((o) => {
+      const said = describedWithChanges(o).split("\n").join(". ");
+      return said ? `${JSON.stringify(o.label)} (${said})` : JSON.stringify(o.label);
+    })
     .join(", ");
   const background = form.context ? agentText("explainBackground", { context: JSON.stringify(form.context) }) : "";
   const recommended = agentText("explainRecommended", {
@@ -1436,7 +1461,7 @@ export default function decisions(pi: ExtensionAPI) {
     }
     if (outbox.size) later(0, () => flushOutbox());
     settings = loadConfig();
-    for (const problem of [settings.problem, settings.quitProblem])
+    for (const problem of [settings.problem, settings.quitProblem, settings.linkProblem])
       if (problem) context.ui.notify(msg("pi", "settingsProblem", { problem }), "warning");
     if (settings.panelProblem)
       context.ui.notify(
@@ -1684,7 +1709,9 @@ export default function decisions(pi: ExtensionAPI) {
         source: { command: "/decide" },
       });
       const id = item.decisions[0]?.id;
-      toModel("decision", "pi-decisions-decide", decideText(words, id), { decisionIds: id ? [id] : [] });
+      toModel("decision", "pi-decisions-decide", decideText(words, id, loadConfig().linkCommand), {
+        decisionIds: id ? [id] : [],
+      });
     },
   });
 
@@ -1789,6 +1816,7 @@ export default function decisions(pi: ExtensionAPI) {
       "Act on a decision asked with decision_ask only once its answer message has arrived.",
       "A request the person made is already permission for exactly what it names, also when it is to happen later. Use decision_ask when something is unclear or has changed since. When it names only a part, such as drafting a message, do that part and ask in your answer whether to do the rest.",
       agentText("askProject"),
+      agentText("askChanges"),
       "Write questions, context and options in plain words, using short active sentences with one thought each. Make each question self-contained and put supporting facts and the recommendation's reason in context. Say in each option's description what it changes in practice. Explain unfamiliar terms. Omit internal identifiers the person cannot use, filler, vague claims, boilerplate, em dashes, semicolon chains and slash-joined words.",
     ],
     parameters: AskParams,

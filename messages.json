@@ -54,6 +54,10 @@
     "promptTyping": "it stays open while you type",
     "answerLetters": "1-9, Space are text"
   },
+  "changes": {
+    "whole": "Replaces your decision of {date}: {about}",
+    "part": "Changes part of your decision of {date}: {about}. No longer valid: {noLongerValid}"
+  },
   "card": {
     "typeRow": "Type your own answer",
     "explainRow": "Explain",
@@ -311,6 +315,7 @@
     "badKind": "backend.kind must be cwd, folder or script, not {kind}",
     "badMs": "{key} must be a number of milliseconds, 0 or more",
     "badLength": "maxQuestionLength must be a whole number of characters, 1 or more",
+    "badLinkCommand": "linkCommand must be text or null",
     "needsFolder": "a folder is needed for choice 2",
     "badChoice": "choice must be 1, 2 or 3, not {choice}"
   },
