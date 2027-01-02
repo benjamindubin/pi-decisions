@@ -89,7 +89,10 @@ test("the agent hears what a pick saved, and the record holds it", async () => {
   await f.type([ENTER]);
   await settle();
   assert.match(told(f), /^The person picked: "Memory"/);
-  assert.match(told(f), /The record names older decisions: it replaces dec-aaaaaaaaaaaa, changes part of dec-bbbbbbbbbbbb\./);
+  assert.match(
+    told(f),
+    /The record names older decisions: it replaces dec-aaaaaaaaaaaa, changes part of dec-bbbbbbbbbbbb\./,
+  );
   assert.ok(!told(f).includes(COMMAND), "nothing is left to link");
   assert.match(records(f.s).join("\n"), /^supersedes: \["dec-aaaaaaaaaaaa"\]$/m);
 });
