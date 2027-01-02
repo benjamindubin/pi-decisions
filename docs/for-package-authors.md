@@ -154,8 +154,8 @@ An option can name the older decisions that picking it would change:
 {
   "label": "Memory",
   "changes": [
-    { "decision": "dec-0123456789ab", "date": "2026-11-24", "about": "keep the cache on disk", "extent": "whole" },
-    { "decision": "dec-ba9876543210", "date": "2025-12-03", "about": "clear the cache every night", "extent": "part", "noLongerValid": "the time of 2 AM" }
+    { "decision": "dec-abcdefabcdef", "date": "2026-11-24", "about": "keep the cache on disk", "extent": "whole" },
+    { "decision": "dec-fedcbafedcba", "date": "2025-12-03", "about": "clear the cache every night", "extent": "part", "noLongerValid": "the time of 2 AM" }
   ]
 }
 ```
